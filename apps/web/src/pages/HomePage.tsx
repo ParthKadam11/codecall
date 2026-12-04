@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
+import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/ui/button";
 import { staggerContainer, staggerItem } from "../lib/motion";
 
@@ -14,6 +15,9 @@ export function HomePage() {
         initial={reduce ? false : "initial"}
         animate="animate"
       >
+        <motion.div variants={staggerItem} className="mb-6">
+          <BrandMark className="size-14" />
+        </motion.div>
         <motion.p className="type-meta mb-5 text-mute" variants={staggerItem}>
           Voice over code
         </motion.p>

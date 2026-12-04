@@ -6,6 +6,7 @@ import type { LlmMessage, LlmProvider, TtsProvider } from "../providers/types.js
 import { CODE_TOOL_DEFINITIONS } from "./codeTools.js";
 import { executeCodeTool } from "./runTool.js";
 import { SentenceFlusher } from "./sentenceFlush.js";
+import { sanitizeSpokenReply } from "./spokenText.js";
 import { speakText } from "./speakText.js";
 import { armToolFiller } from "./toolFiller.js";
 
@@ -20,7 +21,8 @@ function groundedCite(repoId: string | undefined, cite: Cite | undefined): Cite 
 }
 
 const SYSTEM_PROMPT = `You are CodeCall, a voice-friendly coding assistant for one indexed GitHub repository.
-Answer in at most 1-2 short spoken sentences. No markdown, no code dumps, no bullet lists.
+Answer in at most 1-2 short spoken sentences.
+Never use markdown, code fences, bullet lists, or dashes (including em dashes). Prefer plain words and commas.
 Use tools to look up real files and lines. Never invent paths. If you cannot find something, say so clearly.
 When you cite code, prefer tools first, then answer briefly.`;
 
@@ -56,22 +58,23 @@ async function deliverReply(opts: {
 }): Promise<TextTurnResult> {
   const path = (opts.speak ? "hosted" : "text") as "hosted" | "text";
   budget.recordLlmSpend(opts.estimatedCostUsd);
+  const reply = sanitizeSpokenReply(opts.reply);
 
   opts.emit({
     type: "transcript",
     role: "assistant",
-    text: opts.reply,
+    text: reply,
     final: true,
   });
 
   let tTtsFirstMs: number | undefined;
 
-  if (opts.speak && opts.reply.trim()) {
-    opts.emit({ type: "speak", text: opts.reply, turnId: opts.turnId });
+  if (opts.speak && reply.trim()) {
+    opts.emit({ type: "speak", text: reply, turnId: opts.turnId });
     opts.emit({ type: "state", state: "speaking" });
     try {
       const spoken = await speakText({
-        text: opts.reply,
+        text: reply,
         tts: opts.speak.tts,
         onAudio: opts.speak.onAudio,
         signal: opts.signal,
@@ -106,7 +109,7 @@ async function deliverReply(opts: {
   opts.emit({ type: "timing", timing });
 
   return {
-    reply: opts.reply,
+    reply,
     timing,
   };
 }
@@ -132,8 +135,10 @@ async function streamSpokenAnswer(opts: {
   opts.emit({ type: "state", state: "speaking" });
 
   const flusher = new SentenceFlusher(async (unit) => {
+    const clean = sanitizeSpokenReply(unit);
+    if (!clean) return;
     await opts.speak.tts.synthesize(
-      unit,
+      clean,
       {
         onAudio(chunk) {
           if (tTtsFirstMs == null) tTtsFirstMs = Date.now() - opts.t0;
@@ -144,7 +149,7 @@ async function streamSpokenAnswer(opts: {
       },
       opts.signal,
     );
-    budget.recordVoiceSpend(unit.length * 0.000015);
+    budget.recordVoiceSpend(clean.length * 0.000015);
   });
 
   for await (const ev of opts.llm.chatStream(opts.messages, [], opts.signal)) {
@@ -156,7 +161,7 @@ async function streamSpokenAnswer(opts: {
   }
   await flusher.end();
 
-  reply = reply.replace(/\s+/g, " ").trim();
+  reply = sanitizeSpokenReply(reply.replace(/\s+/g, " ").trim());
   if (!reply) {
     reply = "I could not form an answer from the repo tools.";
   }
@@ -261,9 +266,10 @@ export async function runTextTurn(opts: {
       estimatedCostUsd += 0.002;
 
       if (!result.toolCalls.length) {
-        const reply =
+        const reply = sanitizeSpokenReply(
           result.content.trim() ||
-          "I could not form an answer from the repo tools.";
+            "I could not form an answer from the repo tools.",
+        );
 
         return deliverReply({
           reply,

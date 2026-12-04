@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "../lib/cn";
+import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
@@ -8,9 +9,12 @@ export function SiteHeader() {
       <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-5 sm:px-6">
         <NavLink
           to="/"
-          className="font-display text-[17px] font-semibold tracking-[-0.03em] text-ink transition-opacity hover:opacity-70"
+          className="group flex items-center gap-2.5 text-ink transition-opacity hover:opacity-70"
         >
-          CodeCall
+          <BrandMark className="size-7" />
+          <span className="font-display text-[17px] font-semibold tracking-[-0.03em]">
+            CodeCall
+          </span>
         </NavLink>
         <div className="flex items-center gap-2">
           <nav

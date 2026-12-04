@@ -6,7 +6,7 @@ type DeepgramMessage = {
   is_final?: boolean;
   speech_final?: boolean;
   channel?: {
-    alternatives?: Array<{ transcript?: string }>;
+    alternatives?: Array<{ transcript?: string; confidence?: number }>;
   };
 };
 
@@ -14,17 +14,15 @@ type DeepgramMessage = {
  * Deepgram live STT over WebSocket.
  * Expects PCM s16le mono @ 16 kHz from the client.
  *
- * Important: Deepgram `is_final` only means a *segment* finalized — not that the
- * user stopped talking. We accumulate finals and only emit `onFinal` when
- * `speech_final` is set or an `UtteranceEnd` arrives, so mid-sentence pauses
- * do not start a turn early.
+ * `is_final` is a segment boundary only. We accumulate segments and emit
+ * `onFinal` on `speech_final` or `UtteranceEnd`.
  */
 export class DeepgramSttProvider implements SttProvider {
   readonly name = "deepgram";
 
   constructor(
     private readonly apiKey: string,
-    private readonly model = "nova-2",
+    private readonly model = "nova-3",
   ) {}
 
   async connect(handlers: SttHandlers): Promise<SttLiveSession> {
@@ -33,13 +31,30 @@ export class DeepgramSttProvider implements SttProvider {
       encoding: "linear16",
       sample_rate: "16000",
       channels: "1",
+      language: "en-US",
       punctuate: "true",
+      smart_format: "true",
+      filler_words: "false",
       interim_results: "true",
-      // Longer silence before Deepgram marks speech_final (was 400 — too eager).
-      endpointing: "1500",
-      utterance_end_ms: "2500",
+      endpointing: "900",
+      utterance_end_ms: "1800",
       vad_events: "true",
     });
+    // Nova-3 keyterm prompting for coding / product vocabulary.
+    for (const term of [
+      "CodeCall",
+      "GitHub",
+      "TypeScript",
+      "WebSocket",
+      "Deepgram",
+      "Cartesia",
+      "repo",
+      "repository",
+      "function",
+      "endpoint",
+    ]) {
+      params.append("keyterm", term);
+    }
 
     const url = `wss://api.deepgram.com/v1/listen?${params.toString()}`;
     const dg = new WebSocket(url, {
@@ -89,8 +104,8 @@ export class DeepgramSttProvider implements SttProvider {
         }
         if (msg.type && msg.type !== "Results") return;
 
-        const transcript =
-          msg.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
+        const alt = msg.channel?.alternatives?.[0];
+        const transcript = alt?.transcript?.trim() ?? "";
         if (!transcript && !msg.speech_final) return;
 
         if (msg.is_final && transcript) {

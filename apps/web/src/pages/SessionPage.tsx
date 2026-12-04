@@ -1,11 +1,10 @@
 import type { CallState, TurnTiming } from "@codecall/shared";
-import * as ScrollArea from "@radix-ui/react-scroll-area";
-import { BorderBeam } from "border-beam";
 import {
   Coins,
   History,
   LoaderCircle,
-  Mic,
+  Pause,
+  Play,
   RefreshCw,
   Search,
   Sparkles,
@@ -37,6 +36,7 @@ import {
   type TranscriptLine,
   type TurnMeta,
 } from "../lib/session";
+import { resetTabBrand, setTabBrand } from "../lib/tabBrand";
 
 type Line = TranscriptLine & { pending?: boolean };
 
@@ -56,16 +56,15 @@ function roleLabel(role: TranscriptLine["role"]): string {
 function statusLabel(
   callState: CallState,
   voiceStarting: boolean,
-  holdingTalk: boolean,
   wsStatus: string,
 ): string {
   if (wsStatus === "connecting") return "Connecting";
   if (wsStatus === "closed" || wsStatus === "error") return "Offline";
-  if (voiceStarting) return "Opening mic";
-  if (holdingTalk || callState === "listening") return "Listening";
+  if (voiceStarting) return "Starting";
   if (callState === "tool_pending") return "Looking up code";
   if (callState === "thinking") return "Thinking";
   if (callState === "speaking") return "Speaking";
+  if (callState === "listening") return "Listening";
   if (callState === "idle") return "Ready";
   return callState.replaceAll("_", " ");
 }
@@ -73,11 +72,10 @@ function statusLabel(
 function orbState(
   callState: CallState,
   voiceStarting: boolean,
-  holdingTalk: boolean,
   wsStatus: string,
 ): "breathing" | "listening" | "working" | "searching" | "composing" | "connecting" {
   if (wsStatus === "connecting" || voiceStarting) return "connecting";
-  if (holdingTalk || callState === "listening") return "listening";
+  if (callState === "listening") return "listening";
   if (callState === "speaking") return "composing";
   if (callState === "tool_pending") return "searching";
   if (callState === "thinking") return "working";
@@ -89,7 +87,7 @@ function formatMs(ms?: number): string | null {
   return `${Math.round(ms)}ms`;
 }
 
-function MetaPills({ meta, dark }: { meta?: TurnMeta; dark?: boolean }) {
+function MetaPills({ meta }: { meta?: TurnMeta }) {
   if (!meta) return null;
   const items: Array<{ key: string; icon: typeof Sparkles; label: string }> = [];
   const llm = formatMs(meta.llmMs);
@@ -119,10 +117,7 @@ function MetaPills({ meta, dark }: { meta?: TurnMeta; dark?: boolean }) {
       {items.map(({ key, icon: Icon, label }) => (
         <span
           key={key}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.01em]",
-            dark ? "bg-fog/15 text-fog/80" : "bg-fill text-mute",
-          )}
+          className="inline-flex items-center gap-1 rounded-full bg-fill px-1.5 py-0.5 text-[10px] font-semibold text-mute"
           title={label}
         >
           <Icon className="size-2.5 shrink-0 opacity-80" aria-hidden />
@@ -137,7 +132,6 @@ export function SessionPage() {
   const reduce = useReducedMotion();
   const { theme } = useTheme();
   const { flash, triggerImpact } = useImpactFlash();
-  const beamTheme = theme === "dark" ? "dark" : "light";
   const orbTheme = theme === "dark" ? "dark" : "light";
 
   const [url, setUrl] = useState("");
@@ -156,13 +150,12 @@ export function SessionPage() {
   const [micLive, setMicLive] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [holdingTalk, setHoldingTalk] = useState(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
   const playerRef = useRef<PcmPlayer | null>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
-  const historyEndRef = useRef<HTMLDivElement | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const historyScrollRef = useRef<HTMLDivElement | null>(null);
   const indexingRef = useRef(false);
   const pendingUserRef = useRef<string | null>(null);
   const sendCoyoteRef = useRef(0);
@@ -171,9 +164,6 @@ export function SessionPage() {
   const turnToolsRef = useRef<string[]>([]);
   const turnCitesRef = useRef<string[]>([]);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Synchronous hold flag so async mic setup cannot outlive a quick click. */
-  const pttHeldRef = useRef(false);
-  const pttGenRef = useRef(0);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -248,8 +238,6 @@ export function SessionPage() {
     stopMic();
     stopPlayback();
     setVoiceStarting(false);
-    setHoldingTalk(false);
-    pttHeldRef.current = false;
     indexingRef.current = false;
     setBusy(false);
     pendingUserRef.current = null;
@@ -330,6 +318,7 @@ export function SessionPage() {
     connectSession();
     return () => {
       forceClearLocal();
+      resetTabBrand();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       player.close();
       playerRef.current = null;
@@ -337,6 +326,24 @@ export function SessionPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (callState === "idle" || callState === "queued" || callState === "error") {
+      stopMic();
+      stopPlayback();
+      setVoiceStarting(false);
+    }
+  }, [callState]);
+
+  useEffect(() => {
+    const live =
+      voiceStarting ||
+      callState === "listening" ||
+      callState === "speaking" ||
+      callState === "thinking" ||
+      callState === "tool_pending";
+    setTabBrand(live ? "live" : "idle");
+  }, [voiceStarting, callState]);
 
   useEffect(() => {
     fetchHealth()
@@ -358,27 +365,18 @@ export function SessionPage() {
   }, [repo?.repoId, callState, wsStatus]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    historyEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = historyOpen ? historyScrollRef.current : chatScrollRef.current;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [transcript, partial, historyOpen]);
 
-  const status = statusLabel(callState, voiceStarting, holdingTalk, wsStatus);
-  const prevStatusRef = useRef(status);
-  useEffect(() => {
-    if (prevStatusRef.current === status) return;
-    prevStatusRef.current = status;
-    if (
-      status === "Listening" ||
-      status === "Speaking" ||
-      status === "Looking up code" ||
-      status === "Indexed" ||
-      status === "Cache hit"
-    ) {
-      showToast(status);
-    }
-  }, [status]);
-
+  const status = statusLabel(callState, voiceStarting, wsStatus);
   const canCall = Boolean(repo?.repoId) && wsStatus === "open";
+  const liveActive =
+    voiceStarting ||
+    callState === "listening" ||
+    callState === "speaking" ||
+    callState === "thinking" ||
+    callState === "tool_pending";
 
   async function onIndex() {
     if (indexingRef.current) return;
@@ -407,47 +405,25 @@ export function SessionPage() {
     }
   }
 
-  async function beginHold() {
+  async function startVoice() {
     if (!repo?.repoId) return;
     if (!canCall && !inCoyote(voiceCoyoteRef)) return;
-    if (pttHeldRef.current) return;
-
-    pttHeldRef.current = true;
-    const gen = ++pttGenRef.current;
+    if (liveActive) return;
     setError(null);
     setVoiceStarting(true);
-    setHoldingTalk(true);
     setCallState("listening");
     setPartial("");
-
     try {
       stopMic();
       stopPlayback();
       await playerRef.current?.unlock();
-      if (!pttHeldRef.current || gen !== pttGenRef.current) {
-        forceClearLocal();
-        setCallState("idle");
-        return;
-      }
       const mic = await startMicPcm((pcm) => {
-        if (!pttHeldRef.current) return;
         sessionRef.current?.send({
           type: "audio",
           chunkBase64: pcm16ToBase64(pcm),
           mime: "audio/pcm",
         });
       });
-      if (!pttHeldRef.current || gen !== pttGenRef.current) {
-        mic.stop();
-        forceClearLocal();
-        setCallState("idle");
-        try {
-          sessionRef.current?.send({ type: "end_call" });
-        } catch {
-          /* ignore */
-        }
-        return;
-      }
       micRef.current = mic;
       setMicLive(true);
       sessionRef.current?.send({
@@ -457,10 +433,9 @@ export function SessionPage() {
       });
       setVoiceStarting(false);
       triggerImpact();
+      armCoyote(bargeCoyoteRef, COYOTE_MS * 2);
     } catch (e) {
-      pttHeldRef.current = false;
       setVoiceStarting(false);
-      setHoldingTalk(false);
       setCallState("idle");
       stopMic();
       setError(
@@ -471,17 +446,22 @@ export function SessionPage() {
     }
   }
 
-  function endHold() {
-    if (!pttHeldRef.current && !holdingTalk && !voiceStarting) return;
-    pttHeldRef.current = false;
-    pttGenRef.current += 1;
-    setHoldingTalk(false);
-    setVoiceStarting(false);
-    stopMic();
-    stopPlayback();
+  function pauseVoice() {
+    if (callState === "speaking") {
+      stopPlayback();
+      armCoyote(bargeCoyoteRef);
+      try {
+        sessionRef.current?.send({ type: "barge_in" });
+      } catch {
+        /* ignore */
+      }
+      setCallState("listening");
+      return;
+    }
+    forceClearLocal();
+    setCallState("idle");
     setPartial("");
     try {
-      // Server flushes the buffered utterance, speaks the reply, then idles.
       sessionRef.current?.send({ type: "end_call" });
     } catch {
       /* ignore */
@@ -531,19 +511,15 @@ export function SessionPage() {
     connectSession();
   }
 
-  const holding = holdingTalk || voiceStarting;
-  const talkDisabled = (!canCall && !inCoyote(voiceCoyoteRef)) || busy;
-
   return (
-    <main className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-5xl flex-col gap-4 px-5 py-6 sm:px-6 sm:py-8">
+    <main className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-5xl flex-col gap-3 overflow-hidden px-5 py-5 sm:px-6">
       <ImpactFlash active={flash} />
 
-      {/* Compact repo row */}
       <motion.section
         initial={reduce ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={springSoft}
-        className="flex flex-col gap-2"
+        className="flex shrink-0 flex-col gap-2"
       >
         <div className="flex items-center gap-2">
           <Input
@@ -559,7 +535,6 @@ export function SessionPage() {
           />
           <Button
             variant="solid"
-            size="md"
             className="h-9 shrink-0 rounded-full px-4 text-[13px]"
             disabled={busy || !url.trim()}
             onClick={() => void onIndex()}
@@ -575,6 +550,7 @@ export function SessionPage() {
               variant="ghost"
               className="h-9 px-3 text-[13px]"
               onClick={reconnect}
+              aria-label="Reconnect"
             >
               <RefreshCw className="size-3.5" aria-hidden />
             </Button>
@@ -609,43 +585,25 @@ export function SessionPage() {
             </span>
           )}
         </div>
-        <AnimatePresence>
-          {error ? (
-            <motion.p
-              key="err"
-              role="alert"
-              className="text-[12px] font-medium text-danger"
-              initial={reduce ? false : { opacity: 0, y: 2 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
+        {error ? (
+          <p role="alert" className="text-[12px] font-medium text-danger">
+            {error}
+          </p>
+        ) : null}
+        {degradeHint ? (
+          <p className="text-[11px] font-medium text-mute">
+            {degradeHint}{" "}
+            <button
+              type="button"
+              className="cursor-pointer text-ink underline-offset-2 hover:underline"
+              onClick={() => setDegradeHint(null)}
             >
-              {error}
-            </motion.p>
-          ) : null}
-        </AnimatePresence>
-        <AnimatePresence>
-          {degradeHint ? (
-            <motion.p
-              key="deg"
-              className="text-[11px] font-medium text-mute"
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {degradeHint}{" "}
-              <button
-                type="button"
-                className="cursor-pointer text-ink underline-offset-2 hover:underline"
-                onClick={() => setDegradeHint(null)}
-              >
-                Dismiss
-              </button>
-            </motion.p>
-          ) : null}
-        </AnimatePresence>
+              Dismiss
+            </button>
+          </p>
+        ) : null}
       </motion.section>
 
-      {/* Single chat window: voice + history + messages */}
       <motion.section
         className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-elevated"
         aria-label="Chat"
@@ -653,98 +611,59 @@ export function SessionPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...springSoft, delay: 0.04 }}
       >
-        {/* In-window chrome */}
-        <div className="flex items-center gap-3 border-b border-rule/40 px-3 py-2.5 sm:px-4">
+        <div className="flex shrink-0 items-center gap-3 border-b border-rule/40 px-3 py-2.5 sm:px-4">
           <ThinkingOrb
-            state={orbState(callState, voiceStarting, holdingTalk, wsStatus)}
+            state={orbState(callState, voiceStarting, wsStatus)}
             size={32}
             theme={orbTheme}
             aria-label={status}
           />
-          <div className="relative min-w-0 flex-1">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold tracking-[-0.02em] text-ink">
               {status}
               {micLive ? " · mic" : ""}
             </p>
-            <AnimatePresence mode="wait">
-              {toast ? (
-                <motion.p
-                  key={toast}
-                  className="absolute left-0 top-full mt-0.5 text-[11px] font-medium text-mute"
-                  initial={reduce ? false : { opacity: 0, y: -2 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  {toast}
-                </motion.p>
-              ) : null}
-            </AnimatePresence>
+            <p
+              className={cn(
+                "truncate text-[11px] font-medium text-mute transition-opacity",
+                toast ? "opacity-100" : "opacity-0",
+              )}
+              aria-live="polite"
+            >
+              {toast ?? "\u00a0"}
+            </p>
           </div>
 
           <div className="flex items-center gap-1.5">
-            {holding ? (
-              <BorderBeam
-                size="sm"
-                colorVariant="mono"
-                theme={beamTheme}
-                strength={0.75}
-                active
-              >
-                <button
-                  type="button"
-                  disabled={talkDisabled && !holding}
-                  onPointerDown={(e) => {
-                    if (e.button !== 0) return;
-                    e.preventDefault();
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    void beginHold();
-                  }}
-                  onPointerUp={(e) => {
-                    e.preventDefault();
-                    endHold();
-                  }}
-                  onPointerCancel={() => endHold()}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className={cn(
-                    "inline-flex h-8 select-none items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-fog",
-                    "cursor-pointer outline-none active:scale-[0.98]",
-                    "disabled:pointer-events-none disabled:opacity-40",
-                  )}
-                  aria-pressed
-                  aria-label="Hold to talk"
-                >
-                  <Mic className="size-3.5" aria-hidden />
-                  Hold
-                </button>
-              </BorderBeam>
-            ) : (
+            {!liveActive ? (
               <button
                 type="button"
-                disabled={talkDisabled}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  e.preventDefault();
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  void beginHold();
-                }}
-                onPointerUp={(e) => {
-                  e.preventDefault();
-                  endHold();
-                }}
-                onPointerCancel={() => endHold()}
-                onContextMenu={(e) => e.preventDefault()}
+                disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
+                onClick={() => void startVoice()}
                 className={cn(
-                  "inline-flex h-8 select-none items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold text-ink",
-                  "cursor-pointer outline-none transition-colors hover:bg-accent-soft active:scale-[0.98]",
+                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-fog",
+                  "cursor-pointer outline-none transition-transform active:scale-[0.98]",
                   "disabled:pointer-events-none disabled:opacity-40",
                   "focus-visible:ring-2 focus-visible:ring-ink/20",
                 )}
-                aria-pressed={false}
-                aria-label="Hold to talk"
+                aria-label="Start voice"
               >
-                <Mic className="size-3.5" aria-hidden />
-                Hold
+                <Play className="size-3.5" aria-hidden />
+                Start
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={pauseVoice}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold text-ink",
+                  "cursor-pointer outline-none transition-colors hover:bg-accent-soft active:scale-[0.98]",
+                  "focus-visible:ring-2 focus-visible:ring-ink/20",
+                )}
+                aria-label="Pause voice"
+              >
+                <Pause className="size-3.5" aria-hidden />
+                Pause
               </button>
             )}
 
@@ -764,18 +683,18 @@ export function SessionPage() {
           </div>
         </div>
 
-        <div className="relative flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-4">
+        <div className="relative flex min-h-0 flex-1 flex-col">
           <AnimatePresence>
             {historyOpen ? (
               <motion.div
                 key="history"
-                className="absolute inset-0 z-20 flex flex-col bg-elevated px-3 py-3 sm:px-4"
+                className="absolute inset-0 z-20 flex flex-col bg-elevated"
                 initial={reduce ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 4 }}
                 transition={springSoft}
               >
-                <div className="mb-2 flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2 border-b border-rule/40 px-3 py-2 sm:px-4">
                   <h3 className="text-[13px] font-semibold text-ink">History</h3>
                   <button
                     type="button"
@@ -786,110 +705,110 @@ export function SessionPage() {
                     <X className="size-3.5" aria-hidden />
                   </button>
                 </div>
-                <ScrollArea.Root className="min-h-0 flex-1">
-                  <ScrollArea.Viewport className="h-full w-full pr-1">
-                    {transcript.length === 0 ? (
-                      <p className="text-[13px] text-mute">No turns yet.</p>
-                    ) : null}
-                    {transcript.map((line) => (
-                      <article
-                        key={`hist-${line.id}`}
-                        className="mb-3 border-b border-rule/40 pb-2.5 last:border-b-0"
-                      >
-                        <div className="mb-1 flex items-center gap-2">
-                          <p className="text-[11px] font-semibold text-mute">
-                            {roleLabel(line.role)}
-                          </p>
-                          <MetaPills meta={line.meta} />
-                        </div>
-                        <p className="m-0 text-[13px] font-medium leading-relaxed text-ink">
-                          {line.text}
+                <div
+                  ref={historyScrollRef}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+                >
+                  {transcript.length === 0 ? (
+                    <p className="text-[13px] text-mute">No turns yet.</p>
+                  ) : null}
+                  {transcript.map((line) => (
+                    <article
+                      key={`hist-${line.id}`}
+                      className="mb-3 border-b border-rule/40 pb-2.5 last:border-b-0"
+                    >
+                      <div className="mb-1 flex items-center gap-2">
+                        <p className="text-[11px] font-semibold text-mute">
+                          {roleLabel(line.role)}
                         </p>
-                      </article>
-                    ))}
-                    <div ref={historyEndRef} />
-                  </ScrollArea.Viewport>
-                </ScrollArea.Root>
+                        <MetaPills meta={line.meta} />
+                      </div>
+                      <p className="m-0 text-[13px] font-medium leading-relaxed text-ink">
+                        {line.text}
+                      </p>
+                    </article>
+                  ))}
+                </div>
               </motion.div>
             ) : null}
           </AnimatePresence>
 
-          <ScrollArea.Root className="min-h-0 flex-1">
-            <ScrollArea.Viewport className="h-[min(26rem,52vh)] w-full">
-              {transcript.length === 0 && !partial ? (
-                <p className="py-8 text-center text-[13px] text-mute">
-                  Hold the mic to talk, or type below.
-                </p>
-              ) : null}
-              <AnimatePresence initial={false}>
-                {transcript.map((line) => {
-                  const isUser = line.role === "user";
-                  return (
-                    <motion.article
-                      key={line.id}
-                      layout
-                      initial={reduce ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={springLayout}
+          <div
+            ref={chatScrollRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+          >
+            {transcript.length === 0 && !partial ? (
+              <p className="py-10 text-center text-[13px] text-mute">
+                Start voice or type a question about the repo.
+              </p>
+            ) : null}
+            <AnimatePresence initial={false}>
+              {transcript.map((line) => {
+                const isUser = line.role === "user";
+                return (
+                  <motion.article
+                    key={line.id}
+                    layout
+                    initial={reduce ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={springLayout}
+                    className={cn(
+                      "mb-3 max-w-[min(40rem,94%)]",
+                      isUser ? "ml-auto" : "mr-auto",
+                      line.pending && "opacity-60",
+                    )}
+                  >
+                    <div
                       className={cn(
-                        "mb-3 max-w-[min(40rem,94%)]",
-                        isUser ? "ml-auto" : "mr-auto",
-                        line.pending && "opacity-60",
+                        "rounded-2xl px-3.5 py-2.5",
+                        isUser ? "bg-accent text-fog" : "bg-fog text-ink",
                       )}
                     >
-                      <div
-                        className={cn(
-                          "rounded-2xl px-3.5 py-2.5",
-                          isUser ? "bg-accent text-fog" : "bg-fog text-ink",
-                        )}
-                      >
-                        <div className="mb-1 flex items-center gap-2">
-                          <p
-                            className={cn(
-                              "text-[11px] font-semibold tracking-[-0.01em]",
-                              isUser ? "text-fog/70" : "text-mute",
-                            )}
-                          >
-                            {roleLabel(line.role)}
-                            {line.pending ? "…" : ""}
-                          </p>
-                          {!isUser ? <MetaPills meta={line.meta} /> : null}
-                        </div>
-                        <p className="m-0 text-[14px] font-medium leading-relaxed tracking-[-0.011em]">
-                          {line.text}
+                      <div className="mb-1 flex items-center gap-2">
+                        <p
+                          className={cn(
+                            "text-[11px] font-semibold tracking-[-0.01em]",
+                            isUser ? "text-fog/70" : "text-mute",
+                          )}
+                        >
+                          {roleLabel(line.role)}
+                          {line.pending ? "…" : ""}
                         </p>
-                        {line.meta?.cites?.length ? (
-                          <p
-                            className={cn(
-                              "mt-1.5 text-[10px] font-medium",
-                              isUser ? "text-fog/60" : "text-mute",
-                            )}
-                          >
-                            {line.meta.cites.slice(0, 2).join(" · ")}
-                          </p>
-                        ) : null}
+                        {!isUser ? <MetaPills meta={line.meta} /> : null}
                       </div>
-                    </motion.article>
-                  );
-                })}
-              </AnimatePresence>
-              {partial ? (
-                <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
-                  <div className="rounded-2xl bg-accent/80 px-3.5 py-2.5 text-fog">
-                    <p className="mb-1 text-[11px] font-semibold text-fog/70">
-                      You
-                    </p>
-                    <p className="m-0 text-[14px] font-medium leading-relaxed">
-                      {partial}
-                    </p>
-                  </div>
-                </article>
-              ) : null}
-              <div ref={chatEndRef} />
-            </ScrollArea.Viewport>
-          </ScrollArea.Root>
+                      <p className="m-0 text-[14px] font-medium leading-relaxed tracking-[-0.011em]">
+                        {line.text}
+                      </p>
+                      {line.meta?.cites?.length ? (
+                        <p
+                          className={cn(
+                            "mt-1.5 text-[10px] font-medium",
+                            isUser ? "text-fog/60" : "text-mute",
+                          )}
+                        >
+                          {line.meta.cites.slice(0, 2).join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </AnimatePresence>
+            {partial ? (
+              <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
+                <div className="rounded-2xl bg-accent/80 px-3.5 py-2.5 text-fog">
+                  <p className="mb-1 text-[11px] font-semibold text-fog/70">
+                    You
+                  </p>
+                  <p className="m-0 text-[14px] font-medium leading-relaxed">
+                    {partial}
+                  </p>
+                </div>
+              </article>
+            ) : null}
+          </div>
 
-          <div className="mt-2 flex items-center gap-2 border-t border-rule/40 pt-2.5">
+          <div className="flex shrink-0 items-center gap-2 border-t border-rule/40 px-3 py-2.5 sm:px-4">
             <Input
               type="text"
               value={textInput}

@@ -203,7 +203,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "stt_stub",
                   message:
-                    "Deepgram is not configured (DEEPGRAM_API_KEY). Voice audio will not transcribe until the key is set.",
+                    "No STT configured. Set DEEPGRAM_API_KEY (hosted) or WHISPER_URL (cold fallback).",
+                  recoverable: true,
+                });
+              } else if (stt.name === "whisper-http") {
+                send(socket, {
+                  type: "error",
+                  code: "stt_fallback",
+                  message:
+                    "Using cold Whisper HTTP STT (not held to the ~800 ms hosted SLA).",
                   recoverable: true,
                 });
               }
@@ -212,7 +220,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "tts_stub",
                   message:
-                    "Cartesia is not configured (CARTESIA_API_KEY). Replies will not be spoken until the key is set.",
+                    "No TTS configured. Set CARTESIA_API_KEY (hosted) or PIPER_URL (cold fallback).",
+                  recoverable: true,
+                });
+              } else if (tts.name === "piper-http") {
+                send(socket, {
+                  type: "error",
+                  code: "tts_fallback",
+                  message:
+                    "Using cold Piper HTTP TTS (not held to the ~800 ms hosted SLA).",
                   recoverable: true,
                 });
               }

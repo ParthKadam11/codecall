@@ -1,0 +1,22 @@
+---
+description: CodeCall product and engineering invariants (always apply)
+alwaysApply: true
+---
+
+# CodeCall
+
+Follow root `spec.md` and `cursor.rules`. Do not git commit unless the user asks.
+
+## Must preserve
+
+- Hosted voice path: Deepgram live → fast LLM → Cartesia stream; keys server-side only
+- Text mode on same RAG/tools; voice is budgeted and slot-limited
+- Short spoken answers (1–2 sentences); grounded cites only; never invent paths
+- Never execute ingested repo code; tarball@SHA cache, not reckless full clones
+- Budgets + degrade-to-text (or cold Whisper/Piper); log turn timings/cost
+- Providers behind interfaces in `apps/server/src/providers`; schemas in `@codecall/shared`
+
+## Style
+
+- Small commit-sized changes; TypeScript strict; match existing patterns
+- No unsolicited README churn; no secrets in the client

@@ -44,6 +44,7 @@ export async function fetchHealth() {
       tts: string;
       llm: string;
       groqConfigured?: boolean;
+      deepgramConfigured?: boolean;
     };
     budget: {
       activeVoiceSessions: number;

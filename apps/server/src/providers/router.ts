@@ -1,4 +1,5 @@
 import { env, voiceProvidersConfigured } from "../config.js";
+import { DeepgramSttProvider } from "./deepgram.js";
 import { GroqLlmProvider } from "./groq.js";
 import { StubLlmProvider, StubSttProvider, StubTtsProvider } from "./stub.js";
 import type { LlmProvider, SttProvider, TtsProvider } from "./types.js";
@@ -14,40 +15,41 @@ export function resolveLlm(): LlmProvider {
   if (env.llmProvider === "groq" && env.groqApiKey) {
     return new GroqLlmProvider(env.groqApiKey, env.llmModel);
   }
-  // OpenAI-compatible path can share the same streaming shape later
   if (env.openaiApiKey && env.llmProvider === "openai") {
-    // Not wired yet — fall through to stub with a clear name via stub
     return new StubLlmProvider();
   }
   return new StubLlmProvider();
 }
 
+export function resolveStt(): SttProvider {
+  if (env.deepgramApiKey) {
+    return new DeepgramSttProvider(env.deepgramApiKey);
+  }
+  return new StubSttProvider();
+}
+
+export function resolveTts(): TtsProvider {
+  return new StubTtsProvider();
+}
+
 export function resolveProviders(): ProviderBundle {
   const caps = voiceProvidersConfigured();
   const llm = resolveLlm();
+  const stt = resolveStt();
+  const tts = resolveTts();
 
-  if (caps.hosted) {
+  if (caps.hosted || stt.name === "deepgram") {
     return {
-      stt: new StubSttProvider(),
-      tts: new StubTtsProvider(),
+      stt,
+      tts,
       llm,
-      path: "hosted",
+      path: stt.name === "deepgram" ? "hosted" : caps.hosted ? "hosted" : "stub",
     };
   }
 
   if (caps.fallback) {
-    return {
-      stt: new StubSttProvider(),
-      tts: new StubTtsProvider(),
-      llm,
-      path: "fallback",
-    };
+    return { stt, tts, llm, path: "fallback" };
   }
 
-  return {
-    stt: new StubSttProvider(),
-    tts: new StubTtsProvider(),
-    llm,
-    path: llm.name === "stub-llm" ? "stub" : "stub",
-  };
+  return { stt, tts, llm, path: "stub" };
 }

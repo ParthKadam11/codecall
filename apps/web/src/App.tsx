@@ -1,6 +1,7 @@
 import type { CallState } from "@codecall/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchHealth, indexRepo } from "./lib/api";
+import { pcm16ToBase64, startMicPcm, type MicHandle } from "./lib/mic";
 import {
   SessionClient,
   applyServerEvent,
@@ -21,11 +22,19 @@ export function App() {
   const [partial, setPartial] = useState("");
   const [textInput, setTextInput] = useState("");
   const [healthLine, setHealthLine] = useState<string>("");
+  const [micLive, setMicLive] = useState(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
+  const micRef = useRef<MicHandle | null>(null);
 
   const pushTranscript = (line: TranscriptLine) => {
     setTranscript((prev) => [...prev, line]);
+  };
+
+  const stopMic = () => {
+    micRef.current?.stop();
+    micRef.current = null;
+    setMicLive(false);
   };
 
   useEffect(() => {
@@ -41,21 +50,29 @@ export function App() {
     });
     sessionRef.current = client;
     client.connect();
-    return () => client.close();
+    return () => {
+      stopMic();
+      client.close();
+    };
   }, []);
+
+  useEffect(() => {
+    if (callState === "idle" || callState === "queued" || callState === "error") {
+      stopMic();
+    }
+  }, [callState]);
 
   useEffect(() => {
     fetchHealth()
       .then((h) => {
         setHealthLine(
-          `llm=${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions} · voice$${h.budget.voiceUsdToday.toFixed(2)}/$${h.budget.voiceBudgetUsd}`,
+          `stt=${h.providers.stt} llm=${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions}`,
         );
       })
       .catch(() => setHealthLine("server offline"));
   }, [repoId, callState]);
 
   const canCall = Boolean(repoId) && wsStatus === "open";
-
   const stateLabel = useMemo(() => callState.replaceAll("_", " "), [callState]);
 
   async function onIndex() {
@@ -76,17 +93,37 @@ export function App() {
     }
   }
 
-  function startVoice() {
+  async function startVoice() {
     if (!repoId) return;
     setError(null);
-    sessionRef.current?.send({
-      type: "start_call",
-      repoId,
-      mode: "voice",
-    });
+    try {
+      stopMic();
+      const mic = await startMicPcm((pcm) => {
+        sessionRef.current?.send({
+          type: "audio",
+          chunkBase64: pcm16ToBase64(pcm),
+          mime: "audio/pcm",
+        });
+      });
+      micRef.current = mic;
+      setMicLive(true);
+      sessionRef.current?.send({
+        type: "start_call",
+        repoId,
+        mode: "voice",
+      });
+    } catch (e) {
+      stopMic();
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Microphone permission is required for voice",
+      );
+    }
   }
 
   function endCall() {
+    stopMic();
     sessionRef.current?.send({ type: "end_call" });
   }
 
@@ -106,8 +143,8 @@ export function App() {
       <header className="brand">
         <h1>CodeCall</h1>
         <p>
-          Paste a public GitHub repo. The server downloads a commit tarball, unpacks
-          it safely, and indexes files for search — then talk or text with the agent.
+          Paste a public GitHub repo, then talk (Deepgram live STT) or text with an
+          agent that can search and cite real files.
         </p>
       </header>
 
@@ -144,12 +181,13 @@ export function App() {
               {stateLabel}
             </span>
             <span className="status">ws: {wsStatus}</span>
+            <span className="status">mic: {micLive ? "on" : "off"}</span>
           </div>
           <div className="row">
-            <button type="button" className="primary" disabled={!canCall} onClick={startVoice}>
+            <button type="button" className="primary" disabled={!canCall} onClick={() => void startVoice()}>
               Start voice
             </button>
-            <button type="button" disabled={callState === "idle"} onClick={endCall}>
+            <button type="button" disabled={callState === "idle" && !micLive} onClick={endCall}>
               End
             </button>
             <button

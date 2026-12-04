@@ -3,8 +3,8 @@ import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { budget } from "../budget.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
-import { resolveLlm } from "../providers/router.js";
-import type { LlmMessage } from "../providers/types.js";
+import { resolveLlm, resolveStt } from "../providers/router.js";
+import type { LlmMessage, SttLiveSession } from "../providers/types.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
@@ -17,13 +17,55 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let voiceHeld = false;
     let turnAbort: AbortController | null = null;
     let activeRepoId: string | null = null;
+    let sttSession: SttLiveSession | null = null;
+    let turnInFlight = false;
     const history: LlmMessage[] = [];
     const llm = resolveLlm();
+    const stt = resolveStt();
 
-    const release = () => {
+    const releaseVoice = () => {
+      sttSession?.close();
+      sttSession = null;
       if (voiceHeld) {
         budget.releaseVoiceSlot();
         voiceHeld = false;
+      }
+    };
+
+    const runUtterance = async (userText: string) => {
+      const text = userText.trim();
+      if (!text || turnInFlight) return;
+      turnInFlight = true;
+      turnAbort?.abort();
+      turnAbort = new AbortController();
+
+      send(socket, {
+        type: "transcript",
+        role: "user",
+        text,
+        final: true,
+      });
+      send(socket, { type: "state", state: "thinking" });
+
+      try {
+        const { reply } = await runTextTurn({
+          llm,
+          history,
+          userText: text,
+          repoId: activeRepoId ?? undefined,
+          emit: (e) => send(socket, e),
+          signal: turnAbort.signal,
+        });
+        history.push({ role: "user", content: text });
+        history.push({ role: "assistant", content: reply });
+        while (history.length > 12) history.shift();
+      } finally {
+        turnInFlight = false;
+        if (voiceHeld) {
+          send(socket, { type: "state", state: "listening" });
+        } else {
+          send(socket, { type: "state", state: "idle" });
+        }
       }
     };
 
@@ -75,7 +117,48 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
             }
             budget.acquireVoiceSlot();
             voiceHeld = true;
-            send(socket, { type: "state", state: "listening" });
+
+            try {
+              sttSession?.close();
+              sttSession = await stt.connect({
+                onPartial(text) {
+                  send(socket, { type: "partial_transcript", text });
+                },
+                onFinal(text) {
+                  void runUtterance(text);
+                },
+                onError(err) {
+                  send(socket, {
+                    type: "error",
+                    code: "stt_error",
+                    message: err.message,
+                    recoverable: true,
+                  });
+                },
+              });
+              if (stt.name === "stub-stt") {
+                send(socket, {
+                  type: "error",
+                  code: "stt_stub",
+                  message:
+                    "Deepgram is not configured (DEEPGRAM_API_KEY). Voice audio will not transcribe until the key is set.",
+                  recoverable: true,
+                });
+              }
+              send(socket, { type: "state", state: "listening" });
+            } catch (err) {
+              releaseVoice();
+              send(socket, {
+                type: "error",
+                code: "stt_connect_failed",
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : "Could not connect speech-to-text",
+                recoverable: true,
+              });
+              send(socket, { type: "state", state: "idle" });
+            }
           } else {
             send(socket, { type: "state", state: "idle", detail: "text" });
           }
@@ -84,13 +167,14 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         case "end_call": {
           turnAbort?.abort();
           turnAbort = null;
-          release();
+          releaseVoice();
           send(socket, { type: "state", state: "idle" });
           break;
         }
         case "barge_in": {
           turnAbort?.abort();
           turnAbort = null;
+          turnInFlight = false;
           send(socket, { type: "state", state: "listening", detail: "barge_in" });
           break;
         }
@@ -103,36 +187,23 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           break;
         }
         case "text_message": {
-          turnAbort?.abort();
-          turnAbort = new AbortController();
-          send(socket, {
-            type: "transcript",
-            role: "user",
-            text: event.text,
-            final: true,
-          });
-          send(socket, { type: "state", state: "thinking" });
-
           if (event.repoId) activeRepoId = event.repoId.toLowerCase();
-          const { reply } = await runTextTurn({
-            llm,
-            history,
-            userText: event.text,
-            repoId: activeRepoId ?? undefined,
-            emit: (e) => send(socket, e),
-            signal: turnAbort.signal,
-          });
-
-          history.push({ role: "user", content: event.text });
-          history.push({ role: "assistant", content: reply });
-          // Keep follow-up context bounded
-          while (history.length > 12) history.shift();
-
-          send(socket, { type: "state", state: "idle" });
+          await runUtterance(event.text);
           break;
         }
         case "audio": {
-          void event.chunkBase64;
+          if (!sttSession || !voiceHeld) break;
+          try {
+            const buf = Buffer.from(event.chunkBase64, "base64");
+            if (buf.length > 0) sttSession.sendPcm16(buf);
+          } catch {
+            send(socket, {
+              type: "error",
+              code: "bad_audio",
+              message: "Invalid audio chunk",
+              recoverable: true,
+            });
+          }
           break;
         }
         default:
@@ -146,11 +217,11 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
 
     socket.on("close", () => {
       turnAbort?.abort();
-      release();
+      releaseVoice();
     });
     socket.on("error", () => {
       turnAbort?.abort();
-      release();
+      releaseVoice();
     });
 
     send(socket, { type: "state", state: "idle", detail: "connected" });

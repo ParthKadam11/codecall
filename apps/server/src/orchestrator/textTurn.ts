@@ -1,4 +1,4 @@
-import type { ServerEvent } from "@codecall/shared";
+import type { Cite, ServerEvent } from "@codecall/shared";
 import { budget } from "../budget.js";
 import { recordTurnTiming } from "../metrics.js";
 import { getLatestMeta } from "../repo/cache.js";
@@ -8,6 +8,16 @@ import { executeCodeTool } from "./runTool.js";
 import { SentenceFlusher } from "./sentenceFlush.js";
 import { speakText } from "./speakText.js";
 import { armToolFiller } from "./toolFiller.js";
+
+function groundedCite(repoId: string | undefined, cite: Cite | undefined): Cite | undefined {
+  if (!cite || !repoId) return undefined;
+  const meta = getLatestMeta(repoId);
+  if (!meta) return undefined;
+  const path = cite.path.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!meta.files.some((f) => f.path === path)) return undefined;
+  if (cite.endLine < cite.startLine) return undefined;
+  return { ...cite, path };
+}
 
 const SYSTEM_PROMPT = `You are CodeCall, a voice-friendly coding assistant for one indexed GitHub repository.
 Answer in at most 1-2 short spoken sentences. No markdown, no code dumps, no bullet lists.
@@ -325,8 +335,9 @@ export async function runTextTurn(opts: {
             ok: exec.ok,
             summary: exec.summary,
           });
-          if (exec.cite) {
-            opts.emit({ type: "cite", cite: exec.cite });
+          const cite = groundedCite(opts.repoId, exec.cite);
+          if (cite) {
+            opts.emit({ type: "cite", cite });
           }
         }
       } finally {

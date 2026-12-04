@@ -23,6 +23,8 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let sttSession: SttLiveSession | null = null;
     let turnInFlight = false;
     let maxCallTimer: ReturnType<typeof setTimeout> | null = null;
+    /** PTT: accumulate STT until the client releases (end_call). */
+    let speechBuffer = "";
     const history: LlmMessage[] = [];
     const llm = resolveLlm();
     const stt = resolveStt();
@@ -33,6 +35,22 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         clearTimeout(maxCallTimer);
         maxCallTimer = null;
       }
+    };
+
+    const takeSpeechBuffer = (): string => {
+      const text = speechBuffer.replace(/\s+/g, " ").trim();
+      speechBuffer = "";
+      return text;
+    };
+
+    const appendSpeech = (text: string) => {
+      const next = text.trim();
+      if (!next) return;
+      speechBuffer = [speechBuffer, next]
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
     };
 
     const releaseVoice = () => {
@@ -178,6 +196,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
             }
             budget.acquireVoiceSlot();
             voiceHeld = true;
+            speechBuffer = "";
             armMaxCallTimer();
 
             try {
@@ -187,7 +206,12 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   send(socket, { type: "partial_transcript", text });
                 },
                 onFinal(text) {
-                  void runUtterance(text);
+                  // Do not answer mid-hold — buffer until push-to-talk release.
+                  appendSpeech(text);
+                  send(socket, {
+                    type: "partial_transcript",
+                    text: speechBuffer,
+                  });
                 },
                 onError(err) {
                   send(socket, {
@@ -252,6 +276,14 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           break;
         }
         case "end_call": {
+          // Close mic first so no more audio arrives, then answer the held utterance.
+          sttSession?.close();
+          sttSession = null;
+          clearMaxCallTimer();
+          const held = takeSpeechBuffer();
+          if (held && voiceHeld) {
+            await runUtterance(held);
+          }
           turnAbort?.abort();
           turnAbort = null;
           releaseVoice();

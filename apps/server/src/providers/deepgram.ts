@@ -1,7 +1,7 @@
 import WebSocket from "ws";
 import type { SttHandlers, SttLiveSession, SttProvider } from "./types.js";
 
-type DeepgramResults = {
+type DeepgramMessage = {
   type?: string;
   is_final?: boolean;
   speech_final?: boolean;
@@ -13,6 +13,11 @@ type DeepgramResults = {
 /**
  * Deepgram live STT over WebSocket.
  * Expects PCM s16le mono @ 16 kHz from the client.
+ *
+ * Important: Deepgram `is_final` only means a *segment* finalized — not that the
+ * user stopped talking. We accumulate finals and only emit `onFinal` when
+ * `speech_final` is set or an `UtteranceEnd` arrives, so mid-sentence pauses
+ * do not start a turn early.
  */
 export class DeepgramSttProvider implements SttProvider {
   readonly name = "deepgram";
@@ -30,8 +35,10 @@ export class DeepgramSttProvider implements SttProvider {
       channels: "1",
       punctuate: "true",
       interim_results: "true",
-      endpointing: "400",
-      utterance_end_ms: "1000",
+      // Longer silence before Deepgram marks speech_final (was 400 — too eager).
+      endpointing: "1500",
+      utterance_end_ms: "2500",
+      vad_events: "true",
     });
 
     const url = `wss://api.deepgram.com/v1/listen?${params.toString()}`;
@@ -40,6 +47,23 @@ export class DeepgramSttProvider implements SttProvider {
     });
 
     let closed = false;
+    let committed = "";
+    let interim = "";
+
+    const joined = () =>
+      [committed, interim].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+
+    const emitPartial = () => {
+      const text = joined();
+      if (text) handlers.onPartial(text);
+    };
+
+    const emitFinal = () => {
+      const text = joined();
+      committed = "";
+      interim = "";
+      if (text) handlers.onFinal(text);
+    };
 
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -58,14 +82,45 @@ export class DeepgramSttProvider implements SttProvider {
 
     dg.on("message", (data) => {
       try {
-        const msg = JSON.parse(String(data)) as DeepgramResults;
+        const msg = JSON.parse(String(data)) as DeepgramMessage;
+        if (msg.type === "UtteranceEnd") {
+          emitFinal();
+          return;
+        }
         if (msg.type && msg.type !== "Results") return;
-        const transcript = msg.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
-        if (!transcript) return;
-        if (msg.is_final || msg.speech_final) {
-          handlers.onFinal(transcript);
-        } else {
-          handlers.onPartial(transcript);
+
+        const transcript =
+          msg.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
+        if (!transcript && !msg.speech_final) return;
+
+        if (msg.is_final && transcript) {
+          committed = [committed, transcript]
+            .filter(Boolean)
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim();
+          interim = "";
+          emitPartial();
+          if (msg.speech_final) emitFinal();
+          return;
+        }
+
+        if (msg.speech_final) {
+          if (transcript) {
+            committed = [committed, transcript]
+              .filter(Boolean)
+              .join(" ")
+              .replace(/\s+/g, " ")
+              .trim();
+            interim = "";
+          }
+          emitFinal();
+          return;
+        }
+
+        if (transcript) {
+          interim = transcript;
+          emitPartial();
         }
       } catch (err) {
         handlers.onError(err instanceof Error ? err : new Error(String(err)));

@@ -3,12 +3,23 @@ import {
   type CallState,
   type ClientEvent,
   type ServerEvent,
+  type TurnTiming,
 } from "@codecall/shared";
+
+export type TurnMeta = {
+  llmMs?: number;
+  ttsMs?: number;
+  toolMs?: number;
+  costUsd?: number;
+  tools?: string[];
+  cites?: string[];
+};
 
 export type TranscriptLine = {
   id: string;
   role: "user" | "assistant" | "system";
   text: string;
+  meta?: TurnMeta;
 };
 
 function wsUrl(): string {
@@ -70,15 +81,15 @@ export function applyServerEvent(
     setPartial: (text: string) => void;
     onAudio?: (chunkBase64: string, mime: string) => void;
     onBargeLocal?: () => void;
+    onTiming?: (timing: TurnTiming) => void;
+    onTool?: (name: string, phase: "start" | "end", ok?: boolean) => void;
+    onCite?: (path: string, startLine: number, endLine: number) => void;
   },
 ): void {
   switch (event.type) {
     case "state":
       ctx.setState(event.state, event.detail);
-      if (
-        event.state === "listening" &&
-        event.detail === "barge_in"
-      ) {
+      if (event.state === "listening" && event.detail === "barge_in") {
         ctx.onBargeLocal?.();
       }
       break;
@@ -90,7 +101,6 @@ export function applyServerEvent(
       });
       if (event.role === "user") {
         ctx.setPartial("");
-        // New user turn: stop leftover TTS locally
         ctx.onBargeLocal?.();
       }
       break;
@@ -101,38 +111,25 @@ export function applyServerEvent(
       ctx.setError(event.message);
       break;
     case "speak":
-      // Text already arrives via transcript; speak is a voice cue only
       break;
     case "audio":
       ctx.onAudio?.(event.chunkBase64, event.mime);
       break;
     case "timing":
-      ctx.pushTranscript({
-        id: crypto.randomUUID(),
-        role: "system",
-        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms tts_first=${event.timing.tTtsFirstMs ?? "–"}ms tools=${event.timing.tToolMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
-      });
+      ctx.onTiming?.(event.timing);
       break;
     case "tool_start":
-      ctx.pushTranscript({
-        id: crypto.randomUUID(),
-        role: "system",
-        text: `tool ▸ ${event.name}`,
-      });
+      ctx.onTool?.(event.name, "start");
       break;
     case "tool_end":
-      ctx.pushTranscript({
-        id: crypto.randomUUID(),
-        role: "system",
-        text: `tool ▸ ${event.name} ${event.ok ? "ok" : "fail"}${event.summary ? ` · ${event.summary}` : ""}`,
-      });
+      ctx.onTool?.(event.name, "end", event.ok);
       break;
     case "cite":
-      ctx.pushTranscript({
-        id: crypto.randomUUID(),
-        role: "system",
-        text: `cite ${event.cite.path}:${event.cite.startLine}-${event.cite.endLine}`,
-      });
+      ctx.onCite?.(
+        event.cite.path,
+        event.cite.startLine,
+        event.cite.endLine,
+      );
       break;
     default:
       break;

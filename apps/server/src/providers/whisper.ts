@@ -2,7 +2,7 @@ import type { SttHandlers, SttLiveSession, SttProvider } from "./types.js";
 
 const SAMPLE_RATE = 16_000;
 /** Flush utterance after this much quiet (cold path; not held to 800 ms SLA). */
-const SILENCE_FLUSH_MS = 900;
+const SILENCE_FLUSH_MS = 1600;
 const MAX_BUFFER_BYTES = SAMPLE_RATE * 2 * 30; // ~30s PCM16 mono
 
 function pcm16ToWav(pcm: Buffer, sampleRate = SAMPLE_RATE): Buffer {

@@ -1,22 +1,71 @@
 @import "tailwindcss";
+@import "./components/bencho/bencho-tokens.css";
+
+/* Brodline for display; Figtree carries UI until a local face exists. */
+@font-face {
+  font-family: "Brodline";
+  src: local("Brodline"), local("Broadline");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
-    Helvetica, Arial, sans-serif;
+  --font-sans: "Figtree", "Brodline", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Brodline", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-ink: #1d1d1f;
-  --color-mute: #6e6e73;
-  --color-fog: #f5f5f7;
-  --color-snow: #ffffff;
-  --color-rule: #d2d2d7;
-  --color-blue: #0071e3;
-  --color-blue-hover: #0077ed;
-  --color-live: #008009;
-  --color-warn: #b25000;
-  --color-danger: #d70015;
-  --color-danger-soft: #ffe5e8;
-  --color-fill: #f5f5f7;
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-fog: var(--fog);
+  --color-snow: var(--snow);
+  --color-rule: var(--rule);
+  --color-blue: var(--blue);
+  --color-blue-hover: var(--blue-hover);
+  --color-blue-soft: var(--blue-soft);
+  --color-live: var(--live);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-fill: var(--fill);
+  --color-elevated: var(--elevated);
+}
+
+:root,
+[data-theme="light"] {
+  --ink: #1d1d1f;
+  --mute: #6e6e73;
+  --fog: #f5f5f7;
+  --snow: #ffffff;
+  --rule: #d2d2d7;
+  --blue: #0071e3;
+  --blue-hover: #0077ed;
+  --blue-soft: rgba(0, 113, 227, 0.1);
+  --live: #008009;
+  --warn: #b25000;
+  --danger: #d70015;
+  --danger-soft: #ffe5e8;
+  --fill: #e8e8ed;
+  --elevated: #ffffff;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ink: #f5f5f7;
+  --mute: #a1a1a6;
+  --fog: #000000;
+  --snow: #1c1c1e;
+  --rule: #2c2c2e;
+  --blue: #0a84ff;
+  --blue-hover: #409cff;
+  --blue-soft: rgba(10, 132, 255, 0.14);
+  --live: #30d158;
+  --warn: #ff9f0a;
+  --danger: #ff453a;
+  --danger-soft: rgba(255, 69, 58, 0.18);
+  --fill: #2c2c2e;
+  --elevated: #1c1c1e;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -29,14 +78,49 @@
   body {
     @apply bg-fog font-sans text-ink antialiased;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-blue) 22%, white);
+    background: color-mix(in srgb, var(--blue) 22%, transparent);
   }
 
   button,
   input {
     @apply font-sans;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .type-display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+  }
+
+  .type-title {
+    font-family: var(--font-display);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+
+  .type-body {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.011em;
+    line-height: 1.5;
+  }
+
+  .type-meta {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 }

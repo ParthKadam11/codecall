@@ -1,0 +1,79 @@
+/* Bencho tokens remapped onto CodeCall palette + Figtree / Brodline.
+   --bencho-* names stay so blocks keep working. */
+:root,
+[data-theme="light"] {
+  --bencho-font-ui: "Figtree", "Brodline", ui-sans-serif, system-ui, sans-serif;
+  --bencho-font-display: "Brodline", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --bencho-bg: #f5f5f7;
+  --bencho-board: #ffffff;
+  --bencho-card: #f5f5f7;
+  --bencho-surface: #f5f5f7;
+  --bencho-surface-2: #ececef;
+  --bencho-surface-3: #e8e8ed;
+  --bencho-ink: #1d1d1f;
+  --bencho-ink-rgb: 29, 29, 31;
+  --bencho-ink-2: #3a3a3c;
+  --bencho-ink-3: #6e6e73;
+  --bencho-ink-4: #8e8e93;
+  --bencho-ink-5: #aeaeb2;
+  --bencho-on-ink: #ffffff;
+  --bencho-on-ink-rgb: 255, 255, 255;
+  --bencho-slab: #1d1d1f;
+  --bencho-on-slab: #ffffff;
+  --bencho-slab-dark: #000000;
+  --bencho-fill-slab: #ffffff;
+  --bencho-fill-on: #1d1d1f;
+  --bencho-fill-on-rgb: 29, 29, 31;
+  --bencho-pane: var(--bencho-fill-slab);
+  --bencho-pane-edge: rgba(29, 29, 31, 0.08);
+  --bencho-pane-thumb: rgba(29, 29, 31, 0.07);
+  --bencho-inlay: rgba(255, 255, 255, 0.55);
+  --bencho-inlay-hi: rgba(29, 29, 31, 0.09);
+  --bencho-elev-rgb: 255, 255, 255;
+  --bencho-glass-rgb: 255, 255, 255;
+  --bencho-shadow-rgb: 29, 29, 31;
+  --bencho-wash: 0.06;
+  --bencho-pick: #0071e3;
+  --bencho-signal: #0071e3;
+  --bencho-focus: #0071e3;
+  --bencho-ok: #008009;
+  --bencho-ember: #b25000;
+}
+
+.dark,
+[data-theme="dark"] {
+  --bencho-font-ui: "Figtree", "Brodline", ui-sans-serif, system-ui, sans-serif;
+  --bencho-font-display: "Brodline", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --bencho-bg: #000000;
+  --bencho-board: #1c1c1e;
+  --bencho-card: #0a0a0a;
+  --bencho-surface: #0f0f10;
+  --bencho-surface-2: #1c1c1e;
+  --bencho-surface-3: #2c2c2e;
+  --bencho-ink: #f5f5f7;
+  --bencho-ink-rgb: 245, 245, 247;
+  --bencho-ink-2: #d1d1d6;
+  --bencho-ink-3: #a1a1a6;
+  --bencho-ink-4: #8e8e93;
+  --bencho-ink-5: #636366;
+  --bencho-on-ink: #000000;
+  --bencho-on-ink-rgb: 0, 0, 0;
+  --bencho-slab: #1c1c1e;
+  --bencho-on-slab: #ffffff;
+  --bencho-slab-dark: #2c2c2e;
+  --bencho-fill-slab: #2c2c2e;
+  --bencho-fill-on: #ffffff;
+  --bencho-fill-on-rgb: 255, 255, 255;
+  --bencho-pane-edge: rgba(255, 255, 255, 0.08);
+  --bencho-pane-thumb: rgba(255, 255, 255, 0.07);
+  --bencho-inlay: rgba(255, 255, 255, 0.1);
+  --bencho-inlay-hi: rgba(255, 255, 255, 0.09);
+  --bencho-elev-rgb: 28, 28, 30;
+  --bencho-shadow-rgb: 0, 0, 0;
+  --bencho-wash: 0.09;
+  --bencho-pick: #0a84ff;
+  --bencho-signal: #0a84ff;
+  --bencho-focus: #0a84ff;
+  --bencho-ok: #30d158;
+  --bencho-ember: #ff9f0a;
+}

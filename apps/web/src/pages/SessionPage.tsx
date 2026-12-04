@@ -1,24 +1,23 @@
 import type { CallState } from "@codecall/shared";
 import * as ScrollArea from "@radix-ui/react-scroll-area";
-import {
-  ChevronDown,
-  LoaderCircle,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
 import {
   AnimatePresence,
   motion,
   useReducedMotion,
 } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Field } from "../components/bencho/Field";
+import { SlideConfirm } from "../components/bencho/slide-confirm/SlideConfirm";
 import { ImpactFlash } from "../components/ImpactFlash";
+import { LivePulse } from "../components/LivePulse";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
 import { useImpactFlash } from "../hooks/useImpactFlash";
 import { fetchHealth, indexRepo } from "../lib/api";
 import { cn } from "../lib/cn";
 import { armCoyote, COYOTE_MS, inCoyote } from "../lib/feel";
 import { pcm16ToBase64, startMicPcm, type MicHandle } from "../lib/mic";
+import { springLayout, springSoft } from "../lib/motion";
 import { PcmPlayer } from "../lib/playback";
 import {
   SessionClient,
@@ -33,8 +32,6 @@ function roleLabel(role: TranscriptLine["role"]): string {
   if (role === "assistant") return "CodeCall";
   return "System";
 }
-
-const spring = { type: "spring" as const, stiffness: 420, damping: 34 };
 
 export function SessionPage() {
   const reduce = useReducedMotion();
@@ -197,6 +194,7 @@ export function SessionPage() {
     callState === "speaking" ||
     callState === "thinking" ||
     callState === "tool_pending";
+  const speaking = callState === "speaking";
   const bargeArmed = callState !== "idle" || inCoyote(bargeCoyoteRef);
 
   async function onIndex() {
@@ -328,25 +326,30 @@ export function SessionPage() {
   }
 
   return (
-    <main className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-5xl grid-rows-1 px-5 sm:px-6 lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:gap-10">
+    <main className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-5xl grid-rows-1 px-5 sm:px-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-8">
       <ImpactFlash active={flash} />
 
-      <aside className="flex flex-col gap-8 border-b border-rule py-8 lg:border-b-0 lg:py-10">
-        <div>
-          <div className="flex gap-2">
-            <Input
+      <aside className="flex flex-col gap-8 border-b border-rule/50 py-8 lg:border-b-0 lg:py-10">
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={springSoft}
+        >
+          <div className="flex items-end gap-2">
+            <Field
+              label="Repository"
               type="url"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={setUrl}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void onIndex();
               }}
-              placeholder="github.com/owner/repo"
+              className="min-w-0 flex-1"
               aria-label="GitHub repository URL"
             />
             <Button
               variant="quiet"
-              className="shrink-0"
+              className="mb-1.5 shrink-0"
               disabled={busy}
               onClick={() => void onIndex()}
             >
@@ -359,7 +362,7 @@ export function SessionPage() {
           </div>
           <p
             className={cn(
-              "mt-2 text-[12px]",
+              "type-meta mt-2.5 truncate",
               repoId ? "text-live" : "text-mute",
             )}
           >
@@ -371,7 +374,7 @@ export function SessionPage() {
               <motion.p
                 key="err"
                 role="alert"
-                className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger"
+                className="mt-2 text-[13px] font-medium text-danger"
                 initial={reduce ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
@@ -384,7 +387,7 @@ export function SessionPage() {
             {degradeHint ? (
               <motion.p
                 key="deg"
-                className="mt-2 text-[12px] text-mute"
+                className="mt-2 text-[12px] font-medium text-mute"
                 initial={reduce ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -392,7 +395,7 @@ export function SessionPage() {
                 {degradeHint}{" "}
                 <button
                   type="button"
-                  className="cursor-pointer text-blue"
+                  className="cursor-pointer text-blue underline-offset-2 hover:underline"
                   onClick={() => setDegradeHint(null)}
                 >
                   Dismiss
@@ -400,80 +403,110 @@ export function SessionPage() {
               </motion.p>
             ) : null}
           </AnimatePresence>
-        </div>
+        </motion.div>
 
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                liveActive ? "bg-blue" : "bg-rule",
-              )}
-              aria-hidden
-            />
-            <p className="text-[15px] font-medium capitalize tracking-[-0.01em]">
-              {stateLabel}
-            </p>
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...springSoft, delay: 0.04 }}
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <motion.span
+                className={cn(
+                  "size-2 rounded-full",
+                  liveActive ? "bg-blue" : "bg-rule",
+                )}
+                animate={
+                  liveActive && !reduce
+                    ? { scale: [1, 1.35, 1], opacity: [1, 0.7, 1] }
+                    : { scale: 1, opacity: 1 }
+                }
+                transition={
+                  liveActive
+                    ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" }
+                    : undefined
+                }
+                aria-hidden
+              />
+              <p className="font-display text-[15px] font-semibold capitalize tracking-[-0.02em]">
+                {stateLabel}
+              </p>
+            </div>
+            <LivePulse active={liveActive} speaking={speaking} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="solid"
-              disabled={!canCall && !inCoyote(voiceCoyoteRef)}
-              onClick={() => void startVoice()}
+          <div className="flex flex-col items-stretch gap-3">
+            <div
+              className={cn(
+                "origin-left scale-[0.78] sm:scale-[0.84]",
+                !canCall && !inCoyote(voiceCoyoteRef) && "pointer-events-none opacity-40",
+              )}
             >
-              Start
-            </Button>
-            <Button variant="quiet" onClick={endCall}>
+              <SlideConfirm
+                width={248}
+                idleLabel="Slide to start"
+                doneLabel="Listening"
+                onConfirm={() => void startVoice()}
+              />
+            </div>
+            <Button variant="quiet" className="w-[min(100%,12.5rem)]" onClick={endCall}>
               End
             </Button>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="flex gap-2">
-          <Input
-            type="text"
-            value={textInput}
-            onChange={(e) => setTextInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") sendText();
-            }}
-            placeholder="Message"
-            aria-label="Text message"
-          />
-          <Button
-            variant="solid"
-            className="shrink-0"
-            disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
-            onClick={sendText}
-          >
-            Send
-          </Button>
-        </div>
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...springSoft, delay: 0.08 }}
+        >
+          <div className="flex items-end gap-2">
+            <Field
+              label="Message"
+              type="text"
+              value={textInput}
+              onChange={setTextInput}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") sendText();
+              }}
+              className="min-w-0 flex-1"
+              aria-label="Text message"
+            />
+            <Button
+              variant="solid"
+              className="mb-1.5 shrink-0"
+              disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
+              onClick={sendText}
+            >
+              Send
+            </Button>
+          </div>
+        </motion.div>
 
         <div>
           <button
             type="button"
-            className="flex cursor-pointer items-center gap-1 text-[12px] text-mute hover:text-ink"
+            className="flex cursor-pointer items-center gap-1 text-[12px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:text-ink"
             aria-expanded={showMore}
             onClick={() => setShowMore((v) => !v)}
           >
             More
-            <ChevronDown
-              className={cn(
-                "size-3.5 transition-transform",
-                showMore && "rotate-180",
-              )}
-              aria-hidden
-            />
+            <motion.span
+              animate={{ rotate: showMore ? 180 : 0 }}
+              transition={springSoft}
+              className="inline-flex"
+            >
+              <ChevronDown className="size-3.5" aria-hidden />
+            </motion.span>
           </button>
           <AnimatePresence initial={false}>
             {showMore ? (
               <motion.div
-                className="mt-3 space-y-2"
+                className="mt-3 space-y-2 overflow-hidden"
                 initial={reduce ? false : { height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.22 }}
               >
                 <Button
                   variant="quiet"
@@ -484,16 +517,12 @@ export function SessionPage() {
                   Barge in
                 </Button>
                 {wsStatus !== "open" ? (
-                  <Button
-                    variant="solid"
-                    className="w-full"
-                    onClick={reconnect}
-                  >
+                  <Button variant="solid" className="w-full" onClick={reconnect}>
                     <RefreshCw className="size-3.5" aria-hidden />
                     Reconnect
                   </Button>
                 ) : (
-                  <p className="text-[12px] text-mute">
+                  <p className="type-meta px-1 text-mute">
                     Mic {micLive ? "on" : "off"}
                   </p>
                 )}
@@ -504,52 +533,61 @@ export function SessionPage() {
       </aside>
 
       <section className="min-h-0 py-8 lg:py-10" aria-label="Transcript">
-        <ScrollArea.Root className="h-[min(36rem,calc(100vh-6rem))] overflow-hidden">
-          <ScrollArea.Viewport className="h-full w-full">
+        <ScrollArea.Root className="h-[min(36rem,calc(100vh-6rem))]">
+          <ScrollArea.Viewport className="h-full w-full pr-3">
             {transcript.length === 0 && !partial ? (
-              <p className="pt-2 text-[15px] text-mute">No messages yet.</p>
+              <motion.p
+                className="type-body pt-2 text-[15px] text-mute"
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+              >
+                No messages yet.
+              </motion.p>
             ) : null}
 
             <AnimatePresence initial={false}>
-              {transcript.map((line) => (
-                <motion.article
-                  key={line.id}
-                  layout
-                  initial={reduce ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={spring}
-                  className="border-b border-rule/80 py-4 last:border-b-0"
-                >
-                  <p
+              {transcript.map((line) => {
+                const isUser = line.role === "user";
+                const isSystem = line.role === "system";
+                return (
+                  <motion.article
+                    key={line.id}
+                    layout
+                    initial={reduce ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={springLayout}
                     className={cn(
-                      "mb-1 text-[12px] font-medium",
-                      line.role === "user"
-                        ? "text-blue"
-                        : line.role === "system"
-                          ? "text-warn"
-                          : "text-mute",
-                    )}
-                  >
-                    {roleLabel(line.role)}
-                    {line.pending ? "…" : ""}
-                  </p>
-                  <p
-                    className={cn(
-                      "m-0 max-w-2xl text-[15px] leading-relaxed text-ink",
-                      line.role === "system" && "text-[13px] text-mute",
+                      "mb-5 max-w-2xl",
+                      isUser && "ml-auto text-right",
                       line.pending && "opacity-60",
                     )}
                   >
-                    {line.text}
-                  </p>
-                </motion.article>
-              ))}
+                    <p
+                      className={cn(
+                        "mb-1 text-[11px] font-semibold tracking-[-0.01em]",
+                        isUser ? "text-blue" : isSystem ? "text-warn" : "text-mute",
+                      )}
+                    >
+                      {roleLabel(line.role)}
+                      {line.pending ? "…" : ""}
+                    </p>
+                    <p
+                      className={cn(
+                        "m-0 text-[15px] font-medium leading-relaxed tracking-[-0.011em] text-ink",
+                        isSystem && "text-[13px] text-mute",
+                      )}
+                    >
+                      {line.text}
+                    </p>
+                  </motion.article>
+                );
+              })}
             </AnimatePresence>
 
             {partial ? (
-              <article className="border-b border-rule/80 py-4 opacity-55">
-                <p className="mb-1 text-[12px] font-medium text-blue">You</p>
-                <p className="m-0 max-w-2xl text-[15px] leading-relaxed">
+              <article className="mb-5 ml-auto max-w-2xl text-right opacity-55">
+                <p className="mb-1 text-[11px] font-semibold text-blue">You</p>
+                <p className="m-0 text-[15px] font-medium leading-relaxed tracking-[-0.011em]">
                   {partial}
                 </p>
               </article>

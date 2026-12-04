@@ -6,6 +6,7 @@ import { env } from "../config.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
 import { resolveLlm, resolveStt, resolveTts } from "../providers/router.js";
 import type { LlmMessage, SttLiveSession } from "../providers/types.js";
+import { voiceStartRateLimit } from "../rateLimit.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
@@ -14,7 +15,8 @@ function send(socket: WebSocket, event: ServerEvent): void {
 }
 
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/ws/session", { websocket: true }, (socket) => {
+  app.get("/ws/session", { websocket: true }, (socket, req) => {
+    const clientIp = req.ip || "unknown";
     let voiceHeld = false;
     let turnAbort: AbortController | null = null;
     let activeRepoId: string | null = null;
@@ -162,6 +164,13 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         case "start_call": {
           activeRepoId = event.repoId.toLowerCase();
           if (event.mode === "voice") {
+            const rl = voiceStartRateLimit(clientIp);
+            if (!rl.ok) {
+              degradeToText(
+                `Too many voice starts. Retry in ${rl.retryAfterSec}s.`,
+              );
+              return;
+            }
             const gate = budget.canStartVoice();
             if (!gate.ok) {
               degradeToText(gate.reason);

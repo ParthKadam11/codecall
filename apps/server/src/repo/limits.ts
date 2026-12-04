@@ -2,6 +2,9 @@ export const REPO_LIMITS = {
   maxTarballBytes: 30 * 1024 * 1024, // 30 MB compressed
   maxExtractedBytes: 80 * 1024 * 1024, // 80 MB on disk
   maxFilesIndexed: 500,
+  /** Hard cap on tar members considered (incl. dirs/skipped) before abort. */
+  maxTarEntries: 8_000,
+  maxPathLength: 240,
   maxFileBytes: 400_000, // skip huge individual files
   maxSearchHits: 20,
   maxReadLines: 200,
@@ -34,7 +37,9 @@ const BINARY_EXT = new Set([
   ".zip",
   ".gz",
   ".tar",
+  ".tgz",
   ".7z",
+  ".rar",
   ".exe",
   ".dll",
   ".so",
@@ -51,6 +56,17 @@ const BINARY_EXT = new Set([
   ".mov",
   ".lock",
   ".map",
+  ".parquet",
+  ".sqlite",
+  ".db",
+  ".pyc",
+  ".class",
+  ".o",
+  ".a",
+  ".jar",
+  ".apk",
+  ".dmg",
+  ".iso",
 ]);
 
 export function shouldSkipFile(relativePath: string): boolean {

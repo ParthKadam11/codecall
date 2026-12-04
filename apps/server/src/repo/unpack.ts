@@ -105,19 +105,40 @@ export async function unpackTarballToDir(
   try {
     await writeFile(archivePath, tarball);
 
+    let tarEntries = 0;
     await tar.x({
       file: archivePath,
       cwd: destRoot,
       strip: 1,
       preservePaths: false,
+      // Never restore ownership / modes that could make files executable oddly.
+      // (node-tar still writes files; we prune aggressively afterward.)
       filter(path, entry) {
-        if (entry.type === "SymbolicLink" || entry.type === "Link") {
+        tarEntries += 1;
+        if (tarEntries > REPO_LIMITS.maxTarEntries) {
+          throw new RepoIngestError(
+            "Archive has too many entries to unpack safely.",
+            "too_large",
+          );
+        }
+        // Only plain files and directories
+        if (
+          entry.type === "SymbolicLink" ||
+          entry.type === "Link" ||
+          entry.type === "BlockDevice" ||
+          entry.type === "CharacterDevice" ||
+          entry.type === "FIFO"
+        ) {
           return false;
         }
         const normalized = normalize(path).replace(/\\/g, "/");
+        if (normalized.length > REPO_LIMITS.maxPathLength) {
+          return false;
+        }
         if (
           normalized.startsWith("/") ||
-          normalized.split("/").includes("..")
+          normalized.split("/").includes("..") ||
+          normalized.includes("\0")
         ) {
           return false;
         }

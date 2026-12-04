@@ -1,5 +1,6 @@
 import { IndexRepoRequestSchema } from "@codecall/shared";
 import type { FastifyInstance } from "fastify";
+import { indexRateLimit } from "../rateLimit.js";
 import { getLatestMeta } from "../repo/cache.js";
 import { indexPublicRepo } from "../repo/indexer.js";
 import { parseGitHubUrl } from "../repo/parse.js";
@@ -22,6 +23,18 @@ function httpStatusForCode(code: string): number {
 
 export async function repoRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/repos", async (req, reply) => {
+    const ip = req.ip || "unknown";
+    const gate = indexRateLimit(ip);
+    if (!gate.ok) {
+      return reply
+        .code(429)
+        .header("retry-after", String(gate.retryAfterSec))
+        .send({
+          error: "rate_limited",
+          message: `Too many index requests. Retry in ${gate.retryAfterSec}s.`,
+        });
+    }
+
     const body = IndexRepoRequestSchema.safeParse(req.body);
     if (!body.success) {
       return reply.code(400).send({

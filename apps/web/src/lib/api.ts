@@ -1,6 +1,14 @@
 import type { IndexRepoResponse } from "@codecall/shared";
 
-export async function indexRepo(url: string): Promise<IndexRepoResponse & { canonicalUrl?: string }> {
+export async function indexRepo(url: string): Promise<
+  IndexRepoResponse & {
+    canonicalUrl?: string;
+    fileCount?: number;
+    skipped?: number;
+    cacheHit?: boolean;
+    sha?: string;
+  }
+> {
   const res = await fetch("/api/repos", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -10,6 +18,10 @@ export async function indexRepo(url: string): Promise<IndexRepoResponse & { cano
     error?: string;
     message?: unknown;
     canonicalUrl?: string;
+    fileCount?: number;
+    skipped?: number;
+    cacheHit?: boolean;
+    sha?: string;
   };
   if (!res.ok) {
     const msg =

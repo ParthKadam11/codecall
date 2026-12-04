@@ -25,6 +25,9 @@ importers:
       fastify:
         specifier: ^5.2.1
         version: 5.12.8
+      tar:
+        specifier: ^8.1.2
+        version: 8.1.2
       zod:
         specifier: ^3.24.2
         version: 3.25.76
@@ -32,6 +35,9 @@ importers:
       '@types/node':
         specifier: ^22.13.10
         version: 22.20.7
+      '@types/tar':
+        specifier: ^7.0.87
+        version: 7.0.87
       '@types/ws':
         specifier: ^8.18.0
         version: 8.18.2
@@ -682,6 +688,10 @@ packages:
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
+  '@types/tar@7.0.87':
+    resolution: {integrity: sha512-3IxNBV8LeY5oi2ZFpvAhOtW1+mHswkzM7BuisVrwJgPv67GBO2rkLPQlEKtzfHuLdhDDczhkCZeT+RuizMay4A==}
+    deprecated: This is a stub types definition. tar provides its own type definitions, so you do not need this installed.
+
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
@@ -987,6 +997,10 @@ packages:
 
   string_decoder@1.4.0:
     resolution: {integrity: sha512-r8azg21Y67ckRmeG0hHol5CeDXMs4ZFkFT6eXMO39hX7khvJcopBcYTCeWZ0rQXkMoPh8lVdbjmsOMGL8krxRQ==}
+
+  tar@8.1.2:
+    resolution: {integrity: sha512-yzdgDKPqRFlEYBtTJVP91hT2zyTwadRzAALlGccmGhNYucV2iJyShQLTdSAh/YY9efLmjNjkktsvAwhVg6Sifw==}
+    engines: {node: '>=22'}
 
   thread-stream@4.2.1:
     resolution: {integrity: sha512-Stg6edJXC/6/xqGwSXwFokrUhChJ18amEjpKH89WrQQ0oVFDF+pUUcTpiwWhFUrE89Vf16FBOlwhaw+lescxMQ==}
@@ -1528,6 +1542,10 @@ snapshots:
     dependencies:
       csstype: 3.2.4
 
+  '@types/tar@7.0.87':
+    dependencies:
+      tar: 8.1.2
+
   '@types/ws@8.18.2':
     dependencies:
       '@types/node': 22.20.7
@@ -1884,6 +1902,8 @@ snapshots:
   string_decoder@1.4.0:
     dependencies:
       safe-buffer: 5.2.1
+
+  tar@8.1.2: {}
 
   thread-stream@4.2.1:
     dependencies:

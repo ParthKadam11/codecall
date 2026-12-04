@@ -65,7 +65,9 @@ export function App() {
     try {
       const res = await indexRepo(url);
       setRepoId(res.repoId);
-      setRepoStatus(res.message ?? res.status);
+      const files =
+        typeof res.fileCount === "number" ? ` · ${res.fileCount} files` : "";
+      setRepoStatus(`${res.message ?? res.status}${files}`);
     } catch (e) {
       setRepoId(null);
       setError(e instanceof Error ? e.message : "Index failed");
@@ -100,9 +102,8 @@ export function App() {
       <header className="brand">
         <h1>CodeCall</h1>
         <p>
-          Paste a public GitHub repo, then talk or text with an agent that can search
-          and cite real files. This scaffold wires sessions, budgets, and provider
-          interfaces — Deepgram/Cartesia and tarball RAG come next.
+          Paste a public GitHub repo. The server downloads a commit tarball, unpacks
+          it safely, and indexes files for search — then talk or text with the agent.
         </p>
       </header>
 

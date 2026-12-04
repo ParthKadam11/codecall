@@ -21,6 +21,7 @@ export const env = {
   maxConcurrentVoiceSessions: num("MAX_CONCURRENT_VOICE_SESSIONS", 2),
   maxCallDurationSec: num("MAX_CALL_DURATION_SEC", 300),
   repoCacheMaxGb: num("REPO_CACHE_MAX_GB", 8),
+  repoCacheTtlDays: num("REPO_CACHE_TTL_DAYS", 14),
   githubToken: process.env.GITHUB_TOKEN ?? "",
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",

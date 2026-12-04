@@ -4,9 +4,11 @@ import {
   loadLatestFromDiskIfNeeded,
   rememberMeta,
   repoPaths,
+  touchRepoAccess,
   writeMeta,
   type RepoMeta,
 } from "./cache.js";
+import { enforceRepoCacheBudget } from "./evict.js";
 import { buildFtsIndex, ftsIndexExists } from "./fts.js";
 import { downloadTarball, resolveDefaultSha, RepoIngestError } from "./github.js";
 import { buildSymbolMap, symbolMapExists } from "./symbols.js";
@@ -54,8 +56,8 @@ export async function indexPublicRepo(input: {
         paths.ftsPath,
         paths.symbolsPath,
       );
-      rememberMeta(existing);
-      return { ok: true, meta: existing, cacheHit: true };
+      const touched = await touchRepoAccess(existing);
+      return { ok: true, meta: touched, cacheHit: true };
     }
 
     // Also check in-memory for same sha
@@ -67,7 +69,8 @@ export async function indexPublicRepo(input: {
         paths.ftsPath,
         paths.symbolsPath,
       );
-      return { ok: true, meta: mem, cacheHit: true };
+      const touched = await touchRepoAccess(mem);
+      return { ok: true, meta: touched, cacheHit: true };
     }
 
     const tarball = await downloadTarball(owner, repo, sha);
@@ -79,6 +82,7 @@ export async function indexPublicRepo(input: {
     buildFtsIndex(paths.treeDir, files, paths.ftsPath);
     buildSymbolMap(paths.treeDir, files, paths.symbolsPath);
 
+    const now = new Date().toISOString();
     const meta: RepoMeta = {
       repoId,
       owner,
@@ -86,7 +90,8 @@ export async function indexPublicRepo(input: {
       sha,
       defaultBranch,
       canonicalUrl: input.canonicalUrl,
-      indexedAt: new Date().toISOString(),
+      indexedAt: now,
+      lastAccessAt: now,
       fileCount: files.length,
       skipped,
       files,
@@ -96,6 +101,7 @@ export async function indexPublicRepo(input: {
 
     await writeMeta(paths.metaPath, meta);
     rememberMeta(meta);
+    await enforceRepoCacheBudget();
     return { ok: true, meta, cacheHit: false };
   } catch (err) {
     if (err instanceof RepoIngestError) {

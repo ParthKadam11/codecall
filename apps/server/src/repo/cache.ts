@@ -1,6 +1,7 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { env } from "../config.js";
+import { isMetaWithinTtl } from "./evict.js";
 import type { UnpackedFile } from "./unpack.js";
 
 export type RepoMeta = {
@@ -11,6 +12,8 @@ export type RepoMeta = {
   defaultBranch: string;
   canonicalUrl: string;
   indexedAt: string;
+  /** Updated on cache hit / tool use for LRU eviction. */
+  lastAccessAt?: string;
   fileCount: number;
   skipped: number;
   files: UnpackedFile[];
@@ -65,8 +68,23 @@ export function rememberMeta(meta: RepoMeta): void {
   latestByRepoId.set(meta.repoId, meta);
 }
 
+export function forgetMeta(repoId: string): void {
+  latestByRepoId.delete(repoId.toLowerCase());
+}
+
 export function getLatestMeta(repoId: string): RepoMeta | null {
   return latestByRepoId.get(repoId.toLowerCase()) ?? null;
+}
+
+export async function touchRepoAccess(meta: RepoMeta): Promise<RepoMeta> {
+  const next: RepoMeta = {
+    ...meta,
+    lastAccessAt: new Date().toISOString(),
+  };
+  const { metaPath } = repoPaths(meta.owner, meta.repo, meta.sha);
+  await writeMeta(metaPath, next);
+  rememberMeta(next);
+  return next;
 }
 
 export async function loadLatestFromDiskIfNeeded(
@@ -74,8 +92,16 @@ export async function loadLatestFromDiskIfNeeded(
   repo: string,
   sha: string,
 ): Promise<RepoMeta | null> {
-  const { metaPath } = repoPaths(owner, repo, sha);
+  const { metaPath, root } = repoPaths(owner, repo, sha);
   const meta = await readMeta(metaPath);
-  if (meta?.status === "ready") rememberMeta(meta);
+  if (!meta || meta.status !== "ready") return meta;
+
+  if (!isMetaWithinTtl(meta)) {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
+    forgetMeta(meta.repoId);
+    return null;
+  }
+
+  rememberMeta(meta);
   return meta;
 }

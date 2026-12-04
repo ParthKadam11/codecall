@@ -11,6 +11,7 @@ import {
 import { enforceRepoCacheBudget } from "./evict.js";
 import { buildFtsIndex, ftsIndexExists } from "./fts.js";
 import { downloadTarball, resolveDefaultSha, RepoIngestError } from "./github.js";
+import { buildRepoSummary } from "./summary.js";
 import { buildSymbolMap, symbolMapExists } from "./symbols.js";
 import { unpackTarballToDir } from "./unpack.js";
 
@@ -81,6 +82,7 @@ export async function indexPublicRepo(input: {
 
     buildFtsIndex(paths.treeDir, files, paths.ftsPath);
     buildSymbolMap(paths.treeDir, files, paths.symbolsPath);
+    const summary = buildRepoSummary(paths.treeDir, files, repoId);
 
     const now = new Date().toISOString();
     const meta: RepoMeta = {
@@ -97,6 +99,7 @@ export async function indexPublicRepo(input: {
       files,
       status: "ready",
       message: `Indexed ${files.length} files at ${sha.slice(0, 7)}`,
+      summary,
     };
 
     await writeMeta(paths.metaPath, meta);

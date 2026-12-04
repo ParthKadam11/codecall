@@ -19,6 +19,8 @@ export type RepoMeta = {
   files: UnpackedFile[];
   status: "ready" | "error";
   message?: string;
+  /** Short non-LLM blurb from package.json / README. */
+  summary?: string;
 };
 
 function dataRoot(): string {

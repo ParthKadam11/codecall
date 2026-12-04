@@ -226,7 +226,7 @@ export async function runTextTurn(opts: {
 
   const repoMeta = opts.repoId ? getLatestMeta(opts.repoId) : null;
   const repoLine = repoMeta
-    ? `Active repo: ${repoMeta.repoId} @ ${repoMeta.sha.slice(0, 7)} (${repoMeta.fileCount} files).`
+    ? `Active repo: ${repoMeta.repoId} @ ${repoMeta.sha.slice(0, 7)} (${repoMeta.fileCount} files).${repoMeta.summary ? ` Summary: ${repoMeta.summary}` : ""}`
     : "No repo is indexed for this turn. Ask the user to load a public GitHub URL first.";
 
   const messages: LlmMessage[] = [

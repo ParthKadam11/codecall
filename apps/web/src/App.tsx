@@ -94,7 +94,11 @@ export function App() {
     const text = textInput.trim();
     if (!text) return;
     setTextInput("");
-    sessionRef.current?.send({ type: "text_message", text });
+    sessionRef.current?.send({
+      type: "text_message",
+      text,
+      ...(repoId ? { repoId } : {}),
+    });
   }
 
   return (

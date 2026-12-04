@@ -127,6 +127,7 @@ export const ClientEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("text_message"),
     text: z.string().min(1).max(4000),
+    repoId: z.string().min(1).optional(),
   }),
   z.object({
     type: z.literal("audio"),

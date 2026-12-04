@@ -99,7 +99,28 @@ export function applyServerEvent(
       ctx.pushTranscript({
         id: crypto.randomUUID(),
         role: "system",
-        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
+        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms tools=${event.timing.tToolMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
+      });
+      break;
+    case "tool_start":
+      ctx.pushTranscript({
+        id: crypto.randomUUID(),
+        role: "system",
+        text: `tool ▸ ${event.name}`,
+      });
+      break;
+    case "tool_end":
+      ctx.pushTranscript({
+        id: crypto.randomUUID(),
+        role: "system",
+        text: `tool ▸ ${event.name} ${event.ok ? "ok" : "fail"}${event.summary ? ` · ${event.summary}` : ""}`,
+      });
+      break;
+    case "cite":
+      ctx.pushTranscript({
+        id: crypto.randomUUID(),
+        role: "system",
+        text: `cite ${event.cite.path}:${event.cite.startLine}-${event.cite.endLine}`,
       });
       break;
     default:

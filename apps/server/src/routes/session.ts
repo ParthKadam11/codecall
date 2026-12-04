@@ -16,6 +16,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/ws/session", { websocket: true }, (socket) => {
     let voiceHeld = false;
     let turnAbort: AbortController | null = null;
+    let activeRepoId: string | null = null;
     const history: LlmMessage[] = [];
     const llm = resolveLlm();
 
@@ -55,6 +56,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
 
       switch (event.type) {
         case "start_call": {
+          activeRepoId = event.repoId.toLowerCase();
           if (event.mode === "voice") {
             const gate = budget.canStartVoice();
             if (!gate.ok) {
@@ -75,7 +77,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
             voiceHeld = true;
             send(socket, { type: "state", state: "listening" });
           } else {
-            send(socket, { type: "state", state: "thinking", detail: "text" });
+            send(socket, { type: "state", state: "idle", detail: "text" });
           }
           break;
         }
@@ -111,10 +113,12 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           });
           send(socket, { type: "state", state: "thinking" });
 
+          if (event.repoId) activeRepoId = event.repoId.toLowerCase();
           const { reply } = await runTextTurn({
             llm,
             history,
             userText: event.text,
+            repoId: activeRepoId ?? undefined,
             emit: (e) => send(socket, e),
             signal: turnAbort.signal,
           });

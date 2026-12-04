@@ -23,17 +23,12 @@ export interface TtsHandlers {
 
 export interface TtsProvider {
   readonly name: string;
-  //Stream spoken audio for text. Implementations should support incremental sentence flushes from the orchestrator.
-  
-  synthesize(text: string, handlers: TtsHandlers, signal?: AbortSignal): Promise<void>;
+  synthesize(
+    text: string,
+    handlers: TtsHandlers,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }
-
-export type LlmMessage = {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  name?: string;
-  toolCallId?: string;
-};
 
 export type LlmToolCall = {
   id: string;
@@ -41,10 +36,23 @@ export type LlmToolCall = {
   arguments: Record<string, unknown>;
 };
 
+export type LlmMessage = {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  name?: string;
+  toolCallId?: string;
+  toolCalls?: LlmToolCall[];
+};
+
 export type LlmStreamEvent =
   | { type: "token"; text: string }
   | { type: "tool_call"; call: LlmToolCall }
   | { type: "done" };
+
+export type LlmChatResult = {
+  content: string;
+  toolCalls: LlmToolCall[];
+};
 
 export interface LlmProvider {
   readonly name: string;
@@ -53,4 +61,10 @@ export interface LlmProvider {
     tools: unknown[],
     signal?: AbortSignal,
   ): AsyncIterable<LlmStreamEvent>;
+  /** Non-streaming turn — used for tool-calling loops */
+  chat(
+    messages: LlmMessage[],
+    tools: unknown[],
+    signal?: AbortSignal,
+  ): Promise<LlmChatResult>;
 }

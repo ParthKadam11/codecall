@@ -1,5 +1,6 @@
 import type { Cite } from "@codecall/shared";
 import {
+  findDefinition,
   listFiles,
   readRepoFile,
   searchRepo,
@@ -91,28 +92,16 @@ export async function executeCodeTool(
       }
       case "find_definition": {
         const symbol = asString(args.symbol);
-        const patterns = [
-          `function ${symbol}`,
-          `class ${symbol}`,
-          `const ${symbol}`,
-          `let ${symbol}`,
-          `type ${symbol}`,
-          `interface ${symbol}`,
-          `def ${symbol}`,
-          `${symbol} =`,
-        ];
-        const hits: Array<{ path: string; line: number; text: string }> = [];
-        for (const p of patterns) {
-          const result = await searchRepo(repoId, p);
-          if (result.ok) hits.push(...result.data.hits);
-          if (hits.length >= 8) break;
+        const result = await findDefinition(repoId, symbol);
+        if (!result.ok) {
+          return { name, ok: false, summary: result.message, payload: { error: result.message } };
         }
-        const first = hits[0];
+        const first = result.data.hits[0];
         return {
           name,
           ok: true,
-          summary: `${hits.length} candidates for ${symbol}`,
-          payload: { symbol, hits: hits.slice(0, 8) },
+          summary: `${result.data.hits.length} candidates for ${symbol}`,
+          payload: result.data,
           cite: first
             ? {
                 path: first.path,

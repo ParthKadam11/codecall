@@ -8,6 +8,12 @@ import {
   normalizeRelPath,
   resolveInsideTree,
 } from "./safety.js";
+import {
+  buildSymbolMap,
+  findSymbolsByName,
+  loadSymbolMap,
+  symbolMapExists,
+} from "./symbols.js";
 
 export type ToolOk<T> = { ok: true; data: T };
 export type ToolErr = { ok: false; message: string };
@@ -133,4 +139,58 @@ export async function searchRepo(
 
   const hits = searchFts(paths.ftsPath, q, REPO_LIMITS.maxSearchHits);
   return { ok: true, data: { hits } };
+}
+
+export async function findDefinition(
+  repoId: string,
+  symbol: string,
+): Promise<
+  ToolResult<{
+    symbol: string;
+    hits: Array<{ path: string; line: number; text: string; kind?: string }>;
+  }>
+> {
+  const meta = requireMeta(repoId);
+  if (!meta.ok) return meta;
+  const name = symbol.trim();
+  if (!name) return { ok: false, message: "Empty symbol" };
+
+  const paths = repoPaths(meta.data.owner, meta.data.repo, meta.data.sha);
+  if (!symbolMapExists(paths.symbolsPath)) {
+    buildSymbolMap(paths.treeDir, meta.data.files, paths.symbolsPath);
+  }
+
+  const mapped = findSymbolsByName(loadSymbolMap(paths.symbolsPath), name, 8);
+  if (mapped.length) {
+    return {
+      ok: true,
+      data: {
+        symbol: name,
+        hits: mapped.map((s) => ({
+          path: s.path,
+          line: s.line,
+          text: s.text,
+          kind: s.kind,
+        })),
+      },
+    };
+  }
+
+  // Fallback: FTS phrase search for common definition forms
+  if (!ftsIndexExists(paths.ftsPath)) {
+    buildFtsIndex(paths.treeDir, meta.data.files, paths.ftsPath);
+  }
+  const patterns = [
+    `function ${name}`,
+    `class ${name}`,
+    `const ${name}`,
+    `type ${name}`,
+    `def ${name}`,
+  ];
+  const hits: Array<{ path: string; line: number; text: string }> = [];
+  for (const p of patterns) {
+    hits.push(...searchFts(paths.ftsPath, p, 4));
+    if (hits.length >= 8) break;
+  }
+  return { ok: true, data: { symbol: name, hits: hits.slice(0, 8) } };
 }

@@ -95,7 +95,7 @@ export function ftsIndexExists(dbPath: string): boolean {
 export function searchFts(
   dbPath: string,
   query: string,
-  limit = REPO_LIMITS.maxSearchHits,
+  limit: number = REPO_LIMITS.maxSearchHits,
 ): FtsHit[] {
   const match = toFtsQuery(query);
   if (!match) return [];

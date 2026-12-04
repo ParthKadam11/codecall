@@ -35,6 +35,7 @@ export function repoPaths(owner: string, repo: string, sha: string) {
     treeDir: join(root, "tree"),
     metaPath: join(root, "meta.json"),
     ftsPath: join(root, "fts.sqlite"),
+    symbolsPath: join(root, "symbols.json"),
   };
 }
 

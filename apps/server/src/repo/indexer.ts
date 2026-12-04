@@ -9,7 +9,22 @@ import {
 } from "./cache.js";
 import { buildFtsIndex, ftsIndexExists } from "./fts.js";
 import { downloadTarball, resolveDefaultSha, RepoIngestError } from "./github.js";
+import { buildSymbolMap, symbolMapExists } from "./symbols.js";
 import { unpackTarballToDir } from "./unpack.js";
+
+function ensureSideIndexes(
+  treeDir: string,
+  files: RepoMeta["files"],
+  ftsPath: string,
+  symbolsPath: string,
+): void {
+  if (!ftsIndexExists(ftsPath)) {
+    buildFtsIndex(treeDir, files, ftsPath);
+  }
+  if (!symbolMapExists(symbolsPath)) {
+    buildSymbolMap(treeDir, files, symbolsPath);
+  }
+}
 
 export type IndexResult =
   | { ok: true; meta: RepoMeta; cacheHit: boolean }
@@ -33,9 +48,12 @@ export async function indexPublicRepo(input: {
       (await loadLatestFromDiskIfNeeded(owner, repo, sha)) ??
       null;
     if (existing?.status === "ready" && existing.sha === sha) {
-      if (!ftsIndexExists(paths.ftsPath)) {
-        buildFtsIndex(paths.treeDir, existing.files, paths.ftsPath);
-      }
+      ensureSideIndexes(
+        paths.treeDir,
+        existing.files,
+        paths.ftsPath,
+        paths.symbolsPath,
+      );
       rememberMeta(existing);
       return { ok: true, meta: existing, cacheHit: true };
     }
@@ -43,9 +61,12 @@ export async function indexPublicRepo(input: {
     // Also check in-memory for same sha
     const mem = getLatestMeta(repoId);
     if (mem?.sha === sha && mem.status === "ready") {
-      if (!ftsIndexExists(paths.ftsPath)) {
-        buildFtsIndex(paths.treeDir, mem.files, paths.ftsPath);
-      }
+      ensureSideIndexes(
+        paths.treeDir,
+        mem.files,
+        paths.ftsPath,
+        paths.symbolsPath,
+      );
       return { ok: true, meta: mem, cacheHit: true };
     }
 
@@ -56,6 +77,7 @@ export async function indexPublicRepo(input: {
     );
 
     buildFtsIndex(paths.treeDir, files, paths.ftsPath);
+    buildSymbolMap(paths.treeDir, files, paths.symbolsPath);
 
     const meta: RepoMeta = {
       repoId,

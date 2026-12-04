@@ -1,22 +1,17 @@
 import type { CallState } from "@codecall/shared";
 import * as ScrollArea from "@radix-ui/react-scroll-area";
-import { Separator } from "@radix-ui/react-separator";
 import {
   ChevronDown,
-  ChevronRight,
   LoaderCircle,
   RefreshCw,
 } from "lucide-react";
 import {
   AnimatePresence,
-  LayoutGroup,
   motion,
   useReducedMotion,
 } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { ImpactFlash } from "../components/ImpactFlash";
-import { SignalField } from "../components/SignalField";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { useImpactFlash } from "../hooks/useImpactFlash";
@@ -39,7 +34,7 @@ function roleLabel(role: TranscriptLine["role"]): string {
   return "System";
 }
 
-const spring = { type: "spring" as const, stiffness: 380, damping: 32 };
+const spring = { type: "spring" as const, stiffness: 420, damping: 34 };
 
 export function SessionPage() {
   const reduce = useReducedMotion();
@@ -57,10 +52,9 @@ export function SessionPage() {
   const [transcript, setTranscript] = useState<Line[]>([]);
   const [partial, setPartial] = useState("");
   const [textInput, setTextInput] = useState("");
-  const [healthLine, setHealthLine] = useState("");
   const [degradeHint, setDegradeHint] = useState<string | null>(null);
   const [micLive, setMicLive] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
@@ -102,7 +96,6 @@ export function SessionPage() {
     playerRef.current?.stop();
   };
 
-  /** Deadlock freedom: hard local reset so the desk never stays stuck. */
   const forceClearLocal = () => {
     stopMic();
     stopPlayback();
@@ -121,7 +114,11 @@ export function SessionPage() {
       onEvent: (event) => {
         if (event.type === "error") {
           const code = event.code;
-          if (code === "stt_stub" || code === "tts_stub" || code === "voice_unavailable") {
+          if (
+            code === "stt_stub" ||
+            code === "tts_stub" ||
+            code === "voice_unavailable"
+          ) {
             setDegradeHint(event.message);
           }
         }
@@ -157,7 +154,7 @@ export function SessionPage() {
       playerRef.current = null;
       sessionRef.current?.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -171,26 +168,18 @@ export function SessionPage() {
   useEffect(() => {
     fetchHealth()
       .then((h) => {
-        setHealthLine(
-          `${h.providers.stt} / ${h.providers.tts} / ${h.providers.llm}`,
-        );
         const missing: string[] = [];
         if (!h.providers.deepgramConfigured && h.providers.stt.includes("stub")) {
-          missing.push("speech-to-text");
+          missing.push("listening");
         }
         if (!h.providers.cartesiaConfigured && h.providers.tts.includes("stub")) {
-          missing.push("speech synthesis");
+          missing.push("speech");
         }
         if (missing.length) {
-          setDegradeHint(
-            `Voice ${missing.join(" and ")} unavailable. Text chat still works.`,
-          );
+          setDegradeHint(`Voice ${missing.join(" / ")} unavailable. Text still works.`);
         }
       })
-      .catch(() => {
-        setHealthLine("server offline");
-        setDegradeHint("Server unreachable. Retry when it is back.");
-      });
+      .catch(() => setDegradeHint("Server offline."));
   }, [repoId, callState, wsStatus]);
 
   useEffect(() => {
@@ -198,36 +187,25 @@ export function SessionPage() {
   }, [transcript, partial]);
 
   const canCall = Boolean(repoId) && wsStatus === "open";
-  const stateLabel = useMemo(() => callState.replaceAll("_", " "), [callState]);
+  const stateLabel = useMemo(
+    () => (voiceStarting ? "starting" : callState.replaceAll("_", " ")),
+    [callState, voiceStarting],
+  );
   const liveActive =
     voiceStarting ||
     callState === "listening" ||
     callState === "speaking" ||
     callState === "thinking" ||
     callState === "tool_pending";
-  const speaking = callState === "speaking";
-  const bargeArmed =
-    callState !== "idle" || inCoyote(bargeCoyoteRef) || speaking;
-
-  const repoScent = useMemo(() => {
-    try {
-      const u = new URL(url);
-      const parts = u.pathname.split("/").filter(Boolean);
-      if (parts[0] && parts[1]) return `${parts[0]}/${parts[1]}`;
-    } catch {
-      /* ignore */
-    }
-    return null;
-  }, [url]);
+  const bargeArmed = callState !== "idle" || inCoyote(bargeCoyoteRef);
 
   async function onIndex() {
-    if (indexingRef.current && !inCoyote(sendCoyoteRef)) return;
     if (indexingRef.current) return;
     indexingRef.current = true;
     armCoyote(sendCoyoteRef);
     setBusy(true);
     setError(null);
-    setRepoStatus("Indexing…");
+    setRepoStatus(null);
     try {
       const res = await indexRepo(url);
       setRepoId(res.repoId);
@@ -281,7 +259,7 @@ export function SessionPage() {
       setError(
         e instanceof Error
           ? e.message
-          : "Microphone permission is required for voice",
+          : "Microphone permission is required",
       );
     }
   }
@@ -292,7 +270,7 @@ export function SessionPage() {
     try {
       sessionRef.current?.send({ type: "end_call" });
     } catch {
-      /* socket may be down — local clear still happened */
+      /* ignore */
     }
   }
 
@@ -312,13 +290,12 @@ export function SessionPage() {
     const text = textInput.trim();
     if (!text) return;
     if (wsStatus !== "open" && !inCoyote(sendCoyoteRef)) {
-      setError("Session disconnected. Reconnect, then send again.");
+      setError("Disconnected. Reconnect to send.");
       return;
     }
     armCoyote(sendCoyoteRef);
     setTextInput("");
     pendingUserRef.current = text;
-    // Optimistic UI — show the turn before the server echoes it
     setTranscript((prev) => [
       ...prev,
       { id: crypto.randomUUID(), role: "user", text, pending: true },
@@ -334,11 +311,11 @@ export function SessionPage() {
       setTranscript((prev) =>
         prev.map((l) =>
           l.pending && l.text === text
-            ? { ...l, pending: false, text: `${text} (failed to send)` }
+            ? { ...l, pending: false, text: `${text} (failed)` }
             : l,
         ),
       );
-      setError("Could not send. Check the connection and retry.");
+      setError("Send failed.");
     }
   }
 
@@ -351,332 +328,242 @@ export function SessionPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-[1440px] flex-col px-5 sm:px-8 lg:px-10">
+    <main className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-5xl grid-rows-1 px-5 sm:px-6 lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:gap-10">
       <ImpactFlash active={flash} />
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-rule/70 py-4">
-        <nav
-          className="type-ui flex items-center gap-1 text-[0.85rem] text-mute"
-          aria-label="Breadcrumb"
-        >
-          <Link to="/" className="hover:text-ink">
-            Home
-          </Link>
-          <ChevronRight className="size-3.5 opacity-50" aria-hidden />
-          <span className="text-ink">Session</span>
-        </nav>
-        <span className="type-ui ml-auto font-mono text-[0.75rem] text-mute">
-          /session
-        </span>
-      </div>
-
-      <AnimatePresence>
-        {degradeHint ? (
-          <motion.div
-            key="degrade"
-            className="type-ui mt-4 flex flex-wrap items-center gap-3 border border-warn/40 bg-warn/10 px-3 py-2.5 text-[0.88rem] text-ink"
-            initial={reduce ? false : { opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            <span className="flex-1">{degradeHint}</span>
+      <aside className="flex flex-col gap-8 border-b border-rule py-8 lg:border-b-0 lg:py-10">
+        <div>
+          <div className="flex gap-2">
+            <Input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void onIndex();
+              }}
+              placeholder="github.com/owner/repo"
+              aria-label="GitHub repository URL"
+            />
             <Button
-              variant="ghost"
-              className="!px-2.5 !py-1.5 text-[0.8rem]"
-              onClick={() => setDegradeHint(null)}
+              variant="quiet"
+              className="shrink-0"
+              disabled={busy}
+              onClick={() => void onIndex()}
             >
-              Dismiss
-            </Button>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
-      <div className="grid flex-1 gap-0 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-5 border-b border-rule/70 py-6 lg:border-b-0 lg:border-r lg:pr-6">
-          {/* Progressive disclosure: primary path first */}
-          <div>
-            <p className="type-micro mb-1 text-mute">Repository</p>
-            <p className="type-ui mb-3 text-[0.82rem] text-mute">
-              {repoScent
-                ? `Will index ${repoScent}`
-                : "Paste a public github.com/owner/repo URL"}
-            </p>
-            <div className="flex flex-col gap-2">
-              <Input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void onIndex();
-                }}
-                placeholder="https://github.com/owner/repo"
-                aria-label="GitHub repository URL"
-              />
-              <Button
-                variant="solid"
-                disabled={busy}
-                onClick={() => void onIndex()}
-              >
-                {busy ? (
-                  <span className="inline-flex items-center gap-2">
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                    Indexing
-                  </span>
-                ) : repoScent ? (
-                  `Load ${repoScent}`
-                ) : (
-                  "Load repo"
-                )}
-              </Button>
-            </div>
-            <p
-              className={cn(
-                "type-ui mt-3 text-[0.82rem]",
-                repoId ? "text-live" : "text-mute",
+              {busy ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              ) : (
+                "Load"
               )}
-            >
-              {repoId
-                ? `Ready · ${repoId}${repoStatus ? ` · ${repoStatus}` : ""}`
-                : "No repo loaded yet"}
-            </p>
-            <AnimatePresence>
-              {error ? (
-                <motion.p
-                  key="err"
-                  role="alert"
-                  className="type-ui mt-3 bg-danger-soft px-3 py-2 text-[0.88rem] text-danger"
-                  initial={reduce ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                >
-                  {error}
-                </motion.p>
-              ) : null}
-            </AnimatePresence>
+            </Button>
           </div>
+          <p
+            className={cn(
+              "mt-2 text-[12px]",
+              repoId ? "text-live" : "text-mute",
+            )}
+          >
+            {repoId ? repoId : wsStatus === "open" ? "Ready" : wsStatus}
+            {repoStatus ? ` · ${repoStatus}` : ""}
+          </p>
+          <AnimatePresence>
+            {error ? (
+              <motion.p
+                key="err"
+                role="alert"
+                className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger"
+                initial={reduce ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+              >
+                {error}
+              </motion.p>
+            ) : null}
+          </AnimatePresence>
+          <AnimatePresence>
+            {degradeHint ? (
+              <motion.p
+                key="deg"
+                className="mt-2 text-[12px] text-mute"
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                {degradeHint}{" "}
+                <button
+                  type="button"
+                  className="cursor-pointer text-blue"
+                  onClick={() => setDegradeHint(null)}
+                >
+                  Dismiss
+                </button>
+              </motion.p>
+            ) : null}
+          </AnimatePresence>
+        </div>
 
-          <SignalField
-            className="min-h-[120px]"
-            active={liveActive || micLive}
-            speaking={speaking}
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                liveActive ? "bg-blue" : "bg-rule",
+              )}
+              aria-hidden
+            />
+            <p className="text-[15px] font-medium capitalize tracking-[-0.01em]">
+              {stateLabel}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="solid"
+              disabled={!canCall && !inCoyote(voiceCoyoteRef)}
+              onClick={() => void startVoice()}
+            >
+              Start
+            </Button>
+            <Button variant="quiet" onClick={endCall}>
+              End
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <Input
+            type="text"
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") sendText();
+            }}
+            placeholder="Message"
+            aria-label="Text message"
           />
+          <Button
+            variant="solid"
+            className="shrink-0"
+            disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
+            onClick={sendText}
+          >
+            Send
+          </Button>
+        </div>
 
-          <div>
-            <p className="type-micro mb-1 text-mute">Call</p>
-            <p className="type-ui mb-3 text-[0.82rem] text-mute">
-              {repoId
-                ? "Start voice to talk about this repo"
-                : "Load a repo before starting voice"}
-            </p>
-            <LayoutGroup>
-              <div className="mb-3 flex items-center gap-3">
-                <motion.span
-                  layout
-                  className={cn(
-                    "size-2.5 rounded-full",
-                    liveActive ? "bg-cobalt" : "bg-rule",
-                  )}
-                  animate={
-                    liveActive && !reduce
-                      ? { scale: [1, 1.35, 1], opacity: [1, 0.55, 1] }
-                      : { scale: 1, opacity: 1 }
-                  }
-                  transition={{
-                    duration: 1.3,
-                    repeat: liveActive ? Infinity : 0,
-                    ease: "easeInOut",
-                  }}
-                />
-                <motion.p
-                  key={stateLabel}
-                  className="type-display text-[1.4rem] leading-none"
-                  initial={reduce ? false : { y: 8, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  {voiceStarting ? "starting" : stateLabel}
-                </motion.p>
-              </div>
-            </LayoutGroup>
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="signal"
-                disabled={!canCall && !inCoyote(voiceCoyoteRef)}
-                onClick={() => void startVoice()}
+        <div>
+          <button
+            type="button"
+            className="flex cursor-pointer items-center gap-1 text-[12px] text-mute hover:text-ink"
+            aria-expanded={showMore}
+            onClick={() => setShowMore((v) => !v)}
+          >
+            More
+            <ChevronDown
+              className={cn(
+                "size-3.5 transition-transform",
+                showMore && "rotate-180",
+              )}
+              aria-hidden
+            />
+          </button>
+          <AnimatePresence initial={false}>
+            {showMore ? (
+              <motion.div
+                className="mt-3 space-y-2"
+                initial={reduce ? false : { height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
               >
-                Start voice
-              </Button>
-              <Button onClick={endCall}>End</Button>
-            </div>
-          </div>
-
-          <div>
-            <p className="type-micro mb-1 text-mute">Ask in text</p>
-            <p className="type-ui mb-3 text-[0.82rem] text-mute">
-              Always available — works when voice is busy or offline
-            </p>
-            <div className="flex gap-2">
-              <Input
-                type="text"
-                value={textInput}
-                onChange={(e) => setTextInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") sendText();
-                }}
-                placeholder={
-                  repoId ? "Ask about this repo" : "Load a repo first"
-                }
-                aria-label="Text message"
-              />
-              <Button
-                variant="solid"
-                className="shrink-0"
-                disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
-                onClick={sendText}
-              >
-                Send
-              </Button>
-            </div>
-          </div>
-
-          {/* Progressive disclosure — advanced controls */}
-          <div className="border-t border-rule/70 pt-4">
-            <button
-              type="button"
-              className="type-ui flex w-full cursor-pointer items-center justify-between text-[0.88rem] text-mute hover:text-ink"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              More controls
-              <ChevronDown
-                className={cn(
-                  "size-4 transition-transform",
-                  showAdvanced && "rotate-180",
-                )}
-                aria-hidden
-              />
-            </button>
-            <AnimatePresence initial={false}>
-              {showAdvanced ? (
-                <motion.div
-                  key="adv"
-                  className="mt-3 space-y-3 overflow-hidden"
-                  initial={reduce ? false : { height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.22 }}
+                <Button
+                  variant="quiet"
+                  className="w-full"
+                  disabled={!bargeArmed}
+                  onClick={bargeIn}
                 >
+                  Barge in
+                </Button>
+                {wsStatus !== "open" ? (
                   <Button
+                    variant="solid"
                     className="w-full"
-                    disabled={!bargeArmed}
-                    onClick={bargeIn}
+                    onClick={reconnect}
                   >
-                    Barge in
+                    <RefreshCw className="size-3.5" aria-hidden />
+                    Reconnect
                   </Button>
-                  <p className="type-ui text-[0.78rem] text-mute">
-                    Mic {micLive ? "open" : "closed"}
-                    {healthLine ? ` · ${healthLine}` : ""}
+                ) : (
+                  <p className="text-[12px] text-mute">
+                    Mic {micLive ? "on" : "off"}
+                  </p>
+                )}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      </aside>
+
+      <section className="min-h-0 py-8 lg:py-10" aria-label="Transcript">
+        <ScrollArea.Root className="h-[min(36rem,calc(100vh-6rem))] overflow-hidden">
+          <ScrollArea.Viewport className="h-full w-full">
+            {transcript.length === 0 && !partial ? (
+              <p className="pt-2 text-[15px] text-mute">No messages yet.</p>
+            ) : null}
+
+            <AnimatePresence initial={false}>
+              {transcript.map((line) => (
+                <motion.article
+                  key={line.id}
+                  layout
+                  initial={reduce ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={spring}
+                  className="border-b border-rule/80 py-4 last:border-b-0"
+                >
+                  <p
+                    className={cn(
+                      "mb-1 text-[12px] font-medium",
+                      line.role === "user"
+                        ? "text-blue"
+                        : line.role === "system"
+                          ? "text-warn"
+                          : "text-mute",
+                    )}
+                  >
+                    {roleLabel(line.role)}
+                    {line.pending ? "…" : ""}
                   </p>
                   <p
                     className={cn(
-                      "type-ui text-[0.78rem]",
-                      wsStatus === "open" ? "text-live" : "text-danger",
+                      "m-0 max-w-2xl text-[15px] leading-relaxed text-ink",
+                      line.role === "system" && "text-[13px] text-mute",
+                      line.pending && "opacity-60",
                     )}
                   >
-                    Socket {wsStatus}
+                    {line.text}
                   </p>
-                  {wsStatus !== "open" ? (
-                    <Button
-                      variant="solid"
-                      className="w-full"
-                      onClick={reconnect}
-                    >
-                      <RefreshCw className="size-3.5" aria-hidden />
-                      Reconnect
-                    </Button>
-                  ) : null}
-                </motion.div>
-              ) : null}
+                </motion.article>
+              ))}
             </AnimatePresence>
-          </div>
-        </aside>
 
-        <section className="flex min-h-0 flex-col lg:pl-6" aria-label="Transcript">
-          <div className="flex items-center justify-between border-b border-rule/70 py-4">
-            <p className="type-micro text-mute">Transcript</p>
-            {busy ? (
-              <span className="type-ui inline-flex items-center gap-1.5 text-[0.78rem] text-mute">
-                <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
-                Still indexing
-              </span>
-            ) : null}
-          </div>
-          <ScrollArea.Root className="h-[min(32rem,calc(100vh-14rem))] flex-1 overflow-hidden">
-            <ScrollArea.Viewport className="h-full w-full py-3">
-              {transcript.length === 0 && !partial ? (
-                <p className="type-ui my-10 max-w-md text-mute">
-                  Load a repo, then start voice or send a question. Turns show
-                  up here.
+            {partial ? (
+              <article className="border-b border-rule/80 py-4 opacity-55">
+                <p className="mb-1 text-[12px] font-medium text-blue">You</p>
+                <p className="m-0 max-w-2xl text-[15px] leading-relaxed">
+                  {partial}
                 </p>
-              ) : null}
-
-              <AnimatePresence initial={false}>
-                {transcript.map((line) => (
-                  <motion.article
-                    key={line.id}
-                    layout
-                    initial={reduce ? false : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={spring}
-                    className="py-3.5"
-                  >
-                    <div
-                      className={cn(
-                        "type-micro mb-1.5",
-                        line.role === "user"
-                          ? "text-cobalt"
-                          : line.role === "system"
-                            ? "text-warn"
-                            : "text-ink",
-                      )}
-                    >
-                      {roleLabel(line.role)}
-                      {line.pending ? " · sending" : ""}
-                    </div>
-                    <p
-                      className={cn(
-                        "type-ui m-0 max-w-2xl text-[1rem] leading-relaxed",
-                        line.role === "system" && "text-[0.88rem] text-mute",
-                        line.pending && "opacity-70",
-                      )}
-                    >
-                      {line.text}
-                    </p>
-                    <Separator className="mt-3.5 h-px w-full bg-rule/60" />
-                  </motion.article>
-                ))}
-              </AnimatePresence>
-
-              {partial ? (
-                <article className="py-3.5 opacity-60">
-                  <div className="type-micro mb-1.5 text-cobalt">You</div>
-                  <p className="type-ui m-0 max-w-2xl italic leading-relaxed">
-                    {partial}
-                  </p>
-                </article>
-              ) : null}
-              <div ref={logEndRef} />
-            </ScrollArea.Viewport>
-            <ScrollArea.Scrollbar
-              orientation="vertical"
-              className="flex w-1.5 touch-none select-none bg-transparent p-0.5"
-            >
-              <ScrollArea.Thumb className="relative flex-1 rounded-full bg-ink/25" />
-            </ScrollArea.Scrollbar>
-          </ScrollArea.Root>
-        </section>
-      </div>
-    </div>
+              </article>
+            ) : null}
+            <div ref={logEndRef} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            className="flex w-1 touch-none select-none p-0.5"
+          >
+            <ScrollArea.Thumb className="relative flex-1 rounded-full bg-ink/15" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
+      </section>
+    </main>
   );
 }

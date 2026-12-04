@@ -6,18 +6,19 @@ import { HITSTOP_MS } from "../../lib/feel";
 import { cn } from "../../lib/cn";
 
 const buttonVariants = cva(
-  "type-ui inline-flex cursor-pointer items-center justify-center gap-2 border text-[0.95rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 focus-visible:ring-offset-fog disabled:pointer-events-none disabled:opacity-35",
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full text-[15px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40",
   {
     variants: {
       variant: {
-        solid: "border-ink bg-ink text-snow hover:bg-cobalt hover:border-cobalt",
-        ghost: "border-ink/80 bg-transparent text-ink hover:bg-ink hover:text-snow",
-        signal:
-          "border-cobalt bg-cobalt text-snow hover:bg-ink hover:border-ink",
+        solid: "bg-blue text-snow hover:bg-blue-hover",
+        ghost:
+          "bg-transparent text-blue hover:bg-black/[0.04]",
+        quiet:
+          "bg-[#e8e8ed] text-ink hover:bg-[#dcdce0]",
       },
       size: {
-        md: "px-4 py-3",
-        lg: "px-5 py-3.5 font-semibold",
+        md: "px-4 py-2",
+        lg: "px-5 py-2.5 text-[17px]",
       },
     },
     defaultVariants: {
@@ -30,7 +31,6 @@ const buttonVariants = cva(
 type ButtonProps = HTMLMotionProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
-    /** Brief hold at pressed scale so the click feels solid (hitstop). */
     hitstop?: boolean;
   };
 
@@ -65,16 +65,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         className={cn(buttonVariants({ variant, size }), className)}
         disabled={disabled}
-        whileHover={disabled || frozen ? undefined : { y: -2 }}
-        whileTap={
-          disabled
-            ? undefined
-            : frozen
-              ? { scale: 0.96, y: 1 }
-              : { scale: 0.96, y: 1 }
-        }
-        animate={frozen ? { scale: 0.96, y: 1 } : { scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 520, damping: 28 }}
+        whileHover={disabled || frozen ? undefined : { scale: 1.02 }}
+        whileTap={disabled ? undefined : { scale: 0.98 }}
+        animate={frozen ? { scale: 0.98 } : { scale: 1 }}
+        transition={{ type: "spring", stiffness: 500, damping: 32 }}
         onPointerDown={(e) => {
           onPointerDown?.(e);
           if (!hitstop || disabled || e.button !== 0) return;

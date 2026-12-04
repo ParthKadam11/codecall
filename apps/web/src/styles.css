@@ -1,26 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
 
-  --color-ink: #12151a;
-  --color-mute: #66707c;
-  --color-fog: #e5ebf1;
-  --color-snow: #f4f7fa;
-  --color-rule: #c2cad4;
-  --color-cobalt: #2558d6;
-  --color-live: #0f7a55;
-  --color-warn: #9a6a00;
-  --color-danger: #c01f1f;
-  --color-danger-soft: #ffd6d2;
-  --color-live-soft: #c9f0de;
+  --color-ink: #1d1d1f;
+  --color-mute: #6e6e73;
+  --color-fog: #f5f5f7;
+  --color-snow: #ffffff;
+  --color-rule: #d2d2d7;
+  --color-blue: #0071e3;
+  --color-blue-hover: #0077ed;
+  --color-live: #008009;
+  --color-warn: #b25000;
+  --color-danger: #d70015;
+  --color-danger-soft: #ffe5e8;
+  --color-fill: #f5f5f7;
 }
 
 @layer base {
-  html {
-    @apply scroll-smooth;
-  }
-
   html,
   body,
   #root {
@@ -29,42 +28,15 @@
 
   body {
     @apply bg-fog font-sans text-ink antialiased;
-    font-optical-sizing: auto;
-    background-image:
-      radial-gradient(ellipse 70% 45% at 8% -8%, #ffffff 0%, transparent 55%),
-      radial-gradient(ellipse 55% 40% at 100% 0%, #c9d5e4 0%, transparent 50%),
-      radial-gradient(ellipse 45% 35% at 80% 100%, #d3dce8 0%, transparent 45%);
-    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-cobalt) 25%, white);
+    background: color-mix(in srgb, var(--color-blue) 22%, white);
   }
 
   button,
   input {
     @apply font-sans;
-  }
-}
-
-@layer components {
-  .type-brand {
-    font-variation-settings: "opsz" 96;
-    @apply font-extrabold leading-[0.8] tracking-[-0.065em];
-  }
-
-  .type-display {
-    font-variation-settings: "opsz" 36;
-    @apply font-semibold tracking-[-0.03em];
-  }
-
-  .type-ui {
-    font-variation-settings: "opsz" 18;
-    @apply font-medium tracking-[-0.012em];
-  }
-
-  .type-micro {
-    font-variation-settings: "opsz" 14;
-    @apply text-[0.72rem] font-semibold tracking-[0.08em];
   }
 }

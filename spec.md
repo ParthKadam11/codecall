@@ -148,6 +148,34 @@ codecall/
 5. Text/voice parity, fillers, slots, budget router + fallback  
 6. Harden unpack/limits, deploy, latency/cost table  
 
+## 12b. Deploy (VPS)
+
+```bash
+cp .env.example .env   # fill GROQ / Deepgram / Cartesia (+ optional GITHUB_TOKEN)
+docker compose up -d --build
+# UI + API via Caddy: http://<host>:8080
+# Cold fallback only if needed:
+#   set WHISPER_URL=http://whisper:8000 PIPER_URL=http://piper:5000
+#   docker compose --profile fallback up -d
+```
+
+Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols).
+
+## 12c. Latency & cost table (targets / estimates)
+
+| Path | Metric | Target / note | Rough cost driver |
+|---|---|---|---|
+| Hosted no-tool voice | Deepgram endpoint → first Cartesia audio | **p50 ~800 ms** | STT stream + LLM first token + TTS first chunk |
+| Hosted tool turn | Time-to-filler | **≤700 ms** then answer | Filler TTS + tool I/O + LLM |
+| Text turn | Tools + LLM, no STT/TTS | n/a (cheap scale) | LLM tokens only |
+| Index cache miss | Tarball → FTS + symbols | **≤30 s** (~500 files) | GitHub bandwidth + CPU |
+| Index cache hit | Same SHA | Near-instant | Disk read |
+| Cold Whisper/Piper | Utterance → reply audio | Measured, **not** held to 800 ms | Local CPU; containers stay cold until used |
+| Daily caps | Voice + LLM USD | Soft-hard via ledger; degrade to text | `VOICE_DAILY_BUDGET_USD`, `LLM_DAILY_BUDGET_USD` |
+| Capacity | Concurrent voice | Default **2** slots / process | `MAX_CONCURRENT_VOICE_SESSIONS` |
+
+Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCostUsd`, and `path` (`hosted` \| `fallback` \| `text`).
+
 ## 13. Success criteria
 
 - [ ] Paste public URL → index (or cache hit) → text and/or voice Q&A  

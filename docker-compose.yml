@@ -1,0 +1,43 @@
+services:
+  server:
+    build:
+      context: .
+      target: server
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      DATA_DIR: /data
+    volumes:
+      - codecall-data:/data
+    restart: unless-stopped
+
+  caddy:
+    build:
+      context: .
+      target: web
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # Cold fallbacks — start only when hosted keys are missing / budget forces fallback:
+  #   docker compose --profile fallback up -d whisper piper
+  whisper:
+    profiles: ["fallback"]
+    build: ./services/whisper
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  piper:
+    profiles: ["fallback"]
+    build: ./services/piper
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+volumes:
+  codecall-data:

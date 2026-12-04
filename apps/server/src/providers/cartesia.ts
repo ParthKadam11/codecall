@@ -27,7 +27,7 @@ export class CartesiaTtsProvider implements TtsProvider {
   constructor(
     private readonly apiKey: string,
     private readonly voiceId: string = DEFAULT_VOICE_ID,
-    private readonly modelId = "sonic-turbo",
+    private readonly modelId = "sonic-latest",
   ) {}
 
   async synthesize(

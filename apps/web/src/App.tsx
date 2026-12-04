@@ -8,6 +8,12 @@ import {
   type TranscriptLine,
 } from "./lib/session";
 
+function roleLabel(role: TranscriptLine["role"]): string {
+  if (role === "user") return "You";
+  if (role === "assistant") return "CodeCall";
+  return "System";
+}
+
 export function App() {
   const [url, setUrl] = useState("https://github.com/sindresorhus/is");
   const [repoId, setRepoId] = useState<string | null>(null);
@@ -15,17 +21,18 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [callState, setCallState] = useState<CallState>("idle");
-  const [wsStatus, setWsStatus] = useState<"connecting" | "open" | "closed" | "error">(
-    "closed",
-  );
+  const [wsStatus, setWsStatus] = useState<
+    "connecting" | "open" | "closed" | "error"
+  >("closed");
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [partial, setPartial] = useState("");
   const [textInput, setTextInput] = useState("");
-  const [healthLine, setHealthLine] = useState<string>("");
+  const [healthLine, setHealthLine] = useState("");
   const [micLive, setMicLive] = useState(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
 
   const pushTranscript = (line: TranscriptLine) => {
     setTranscript((prev) => [...prev, line]);
@@ -66,14 +73,23 @@ export function App() {
     fetchHealth()
       .then((h) => {
         setHealthLine(
-          `stt=${h.providers.stt} llm=${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions}`,
+          `${h.providers.stt} · ${h.providers.tts} · ${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions}`,
         );
       })
       .catch(() => setHealthLine("server offline"));
   }, [repoId, callState]);
 
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [transcript, partial]);
+
   const canCall = Boolean(repoId) && wsStatus === "open";
   const stateLabel = useMemo(() => callState.replaceAll("_", " "), [callState]);
+  const liveActive =
+    callState === "listening" ||
+    callState === "speaking" ||
+    callState === "thinking" ||
+    callState === "tool_pending";
 
   async function onIndex() {
     setBusy(true);
@@ -83,8 +99,10 @@ export function App() {
       const res = await indexRepo(url);
       setRepoId(res.repoId);
       const files =
-        typeof res.fileCount === "number" ? ` · ${res.fileCount} files` : "";
-      setRepoStatus(`${res.message ?? res.status}${files}`);
+        typeof res.fileCount === "number" ? `${res.fileCount} files` : null;
+      setRepoStatus(
+        [res.message ?? res.status, files].filter(Boolean).join(" · "),
+      );
     } catch (e) {
       setRepoId(null);
       setError(e instanceof Error ? e.message : "Index failed");
@@ -139,103 +157,178 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      <header className="brand">
-        <h1>CodeCall</h1>
-        <p>
-          Paste a public GitHub repo, then talk (Deepgram live STT) or text with an
-          agent that can search and cite real files.
-        </p>
+    <div className="shell">
+      <header className="hero">
+        <div className="hero-visual" aria-hidden="true">
+          <svg className="rings" viewBox="0 0 200 200">
+            <circle className="ring" cx="100" cy="100" r="36" />
+            <circle className="ring" cx="100" cy="100" r="58" />
+            <circle className="ring" cx="100" cy="100" r="80" />
+            <circle className="ring" cx="100" cy="100" r="96" />
+          </svg>
+        </div>
+
+        <div className="hero-copy">
+          <h1 className="brand">CodeCall</h1>
+          <p className="lede">Talk to any public repo.</p>
+          <p className="support">
+            Index a GitHub URL, then ask by voice or text. Answers cite real
+            files.
+          </p>
+
+          <div className="cta">
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void onIndex();
+              }}
+              placeholder="https://github.com/owner/repo"
+              aria-label="GitHub repository URL"
+            />
+            <button
+              className="go"
+              type="button"
+              disabled={busy}
+              onClick={() => void onIndex()}
+            >
+              {busy ? "Indexing…" : "Load repo"}
+            </button>
+          </div>
+
+          <div className="meta">
+            {repoId ? (
+              <span className="ok">
+                {repoId}
+                {repoStatus ? ` · ${repoStatus}` : ""}
+              </span>
+            ) : (
+              <span>No repo loaded</span>
+            )}
+            <span className={wsStatus === "open" ? "ok" : "bad"}>
+              session {wsStatus}
+            </span>
+            {healthLine ? <span>{healthLine}</span> : null}
+          </div>
+
+          {error ? <p className="banner error">{error}</p> : null}
+        </div>
       </header>
 
-      <section className="panel">
-        <h2>Repository</h2>
-        <div className="row">
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://github.com/owner/repo"
-            aria-label="GitHub repository URL"
-          />
-          <button className="primary" type="button" disabled={busy} onClick={onIndex}>
-            {busy ? "Checking…" : "Load repo"}
-          </button>
+      <main className="desk">
+        <div className="desk-frame">
+          <aside className="controls">
+            <div>
+              <p className="block-label">Call</p>
+              <div className="state-row">
+                <div
+                  className="state-live"
+                  data-active={liveActive ? "true" : "false"}
+                >
+                  <span className="pulse" aria-hidden="true" />
+                  {stateLabel}
+                </div>
+              </div>
+              <p className="quiet">
+                mic {micLive ? "open" : "closed"}
+              </p>
+            </div>
+
+            <div>
+              <p className="block-label">Actions</p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!canCall}
+                  onClick={() => void startVoice()}
+                >
+                  Start voice
+                </button>
+                <button
+                  type="button"
+                  disabled={callState === "idle" && !micLive}
+                  onClick={endCall}
+                >
+                  End
+                </button>
+                <button
+                  type="button"
+                  disabled={callState === "idle"}
+                  onClick={() =>
+                    sessionRef.current?.send({ type: "barge_in" })
+                  }
+                >
+                  Barge in
+                </button>
+              </div>
+            </div>
+
+            <div className="composer">
+              <p className="block-label">Text</p>
+              <div className="composer-row">
+                <input
+                  type="text"
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") sendText();
+                  }}
+                  placeholder={
+                    repoId ? "Ask about this repo" : "Load a repo, then ask"
+                  }
+                  aria-label="Text message"
+                />
+                <button
+                  type="button"
+                  disabled={wsStatus !== "open"}
+                  onClick={sendText}
+                >
+                  Send
+                </button>
+              </div>
+            </div>
+
+            {!repoId ? (
+              <p className="banner note">
+                Load a public repo above before starting voice.
+              </p>
+            ) : null}
+          </aside>
+
+          <section className="log" aria-label="Transcript">
+            <div className="log-head">
+              <p className="block-label">Transcript</p>
+            </div>
+            <div className="transcript" aria-live="polite">
+              {transcript.length === 0 && !partial ? (
+                <p className="empty">
+                  Turns show up here. Start voice or send a text question once
+                  a repo is ready.
+                </p>
+              ) : null}
+              {transcript.map((line) => (
+                <article
+                  key={line.id}
+                  className="turn"
+                  data-role={line.role}
+                >
+                  <div className="turn-meta">{roleLabel(line.role)}</div>
+                  <p className="turn-body">{line.text}</p>
+                </article>
+              ))}
+              {partial ? (
+                <article className="turn partial" data-role="user">
+                  <div className="turn-meta">You</div>
+                  <p className="turn-body">{partial}</p>
+                </article>
+              ) : null}
+              <div ref={logEndRef} />
+            </div>
+          </section>
         </div>
-        {repoId ? (
-          <p className="status">
-            Ready id <code>{repoId}</code>
-            {repoStatus ? ` — ${repoStatus}` : null}
-          </p>
-        ) : null}
-        {error ? <p className="status error">{error}</p> : null}
-        {healthLine ? <p className="status">{healthLine}</p> : null}
-      </section>
-
-      <div className="grid-2">
-        <section className="panel">
-          <h2>Session</h2>
-          <div className="row">
-            <span className="state-chip" data-state={callState}>
-              <span className="dot" aria-hidden="true" />
-              {stateLabel}
-            </span>
-            <span className="status">ws: {wsStatus}</span>
-            <span className="status">mic: {micLive ? "on" : "off"}</span>
-          </div>
-          <div className="row">
-            <button type="button" className="primary" disabled={!canCall} onClick={() => void startVoice()}>
-              Start voice
-            </button>
-            <button type="button" disabled={callState === "idle" && !micLive} onClick={endCall}>
-              End
-            </button>
-            <button
-              type="button"
-              disabled={callState === "idle"}
-              onClick={() => sessionRef.current?.send({ type: "barge_in" })}
-            >
-              Barge-in
-            </button>
-          </div>
-          <div className="row">
-            <input
-              type="text"
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") sendText();
-              }}
-              placeholder="Text chat (always available)"
-              aria-label="Text message"
-            />
-            <button type="button" disabled={wsStatus !== "open"} onClick={sendText}>
-              Send
-            </button>
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2>Transcript</h2>
-          <div className="transcript" aria-live="polite">
-            {transcript.length === 0 && !partial ? (
-              <p className="status">No turns yet.</p>
-            ) : null}
-            {transcript.map((line) => (
-              <div key={line.id} className="bubble" data-role={line.role}>
-                <div className="who">{line.role}</div>
-                <div>{line.text}</div>
-              </div>
-            ))}
-            {partial ? (
-              <div className="bubble" data-role="user">
-                <div className="who">user (partial)</div>
-                <div>{partial}</div>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      </div>
+      </main>
     </div>
   );
 }

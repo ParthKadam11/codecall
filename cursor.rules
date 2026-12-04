@@ -1,0 +1,30 @@
+# CodeCall — Cursor / agent rules
+
+Read `spec.md` before large changes. Prefer small, commit-sized slices. Never git commit unless the user explicitly asks.
+
+## Product invariants
+
+- Voice hot path: Deepgram live STT → fast LLM → Cartesia streaming TTS; keys stay on the server.
+- Text mode always works on the same index/tools (cheap scale path).
+- Answers: 1–2 short spoken sentences; no markdown or code dumps in voice/text agent replies.
+- Tools must return real paths/lines only; if missing, say so — never invent files.
+- Never execute, build, or import code from ingested repos (hostile unpack).
+- Cost: enforce voice/LLM budgets and voice slot caps; degrade to text or cold Whisper/Piper — do not fail open on spend.
+- Latency: ~800 ms p50 no-tool first audio (endpoint → first TTS); filler by ~700 ms on slow tools. Measure and log turns.
+- Ingest: GitHub tarball by commit SHA + shared cache `owner/repo@sha` — not full git clone as default.
+
+## Codebase conventions
+
+- Monorepo: `apps/web`, `apps/server`, `packages/shared` (pnpm workspaces).
+- Put Zod session/API contracts in `@codecall/shared`; server and web must agree on events.
+- New vendors go behind `SttProvider` / `TtsProvider` / `LlmProvider` in `apps/server/src/providers`.
+- TypeScript strict; no `any` unless unavoidable and local.
+- Do not add README/docs unless asked; `spec.md` is the source of truth.
+- Do not put secrets in client code or commit `.env`.
+
+## Implementation prefs
+
+- Vertical slice before perfect plumbing when adding voice features.
+- Sentence-flush TTS; barge-in cancels LLM/TTS immediately.
+- Stub providers OK when keys missing; real providers when env is set.
+- Keep PRs/changes focused; match existing file style.

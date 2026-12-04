@@ -178,7 +178,7 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 
 ## 13. Success criteria
 
-- [ ] Paste public URL → index (or cache hit) → text and/or voice Q&A  
+- [x] Paste public URL → index (or cache hit) → text and/or voice Q&A (verified hosted path with keys)  
 - [x] Citations point at real files/lines; never invent paths (tool cites grounded against index)  
 - [ ] No-tool hosted voice meets ~800 ms p50 under defined timer  
 - [x] Tool turns never silent (filler)  

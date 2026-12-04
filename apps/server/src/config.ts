@@ -27,11 +27,11 @@ export const env = {
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
   llmProvider: process.env.LLM_PROVIDER ?? "groq",
-  llmModel: process.env.LLM_MODEL ?? "llama-3.3-70b-versatile",
+  llmModel: process.env.LLM_MODEL ?? "qwen/qwen3.8-27b",
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
   cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",
-  cartesiaModel: process.env.CARTESIA_MODEL ?? "sonic-turbo",
+  cartesiaModel: process.env.CARTESIA_MODEL ?? "sonic-latest",
   whisperUrl: process.env.WHISPER_URL ?? "",
   piperUrl: process.env.PIPER_URL ?? "",
 };

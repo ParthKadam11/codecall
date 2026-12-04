@@ -4,8 +4,8 @@ import type { TtsHandlers, TtsProvider } from "./types.js";
 const CARTESIA_VERSION = "2024-11-13";
 /** Match Deepgram mic path — PCM s16le mono @ 16 kHz. */
 export const CARTESIA_SAMPLE_RATE = 16_000;
-/** Public demo voice (Katie) — override with CARTESIA_VOICE_ID. */
-const DEFAULT_VOICE_ID = "f786b574-daa5-4673-aa0c-cbe3e8534c02";
+/** Default Cartesia English voice — override with CARTESIA_VOICE_ID. */
+const DEFAULT_VOICE_ID = "47c38ca4-5f35-497b-b1a3-415245fb35e1"; // Daniel - Modern Assistant
 
 type CartesiaMessage = {
   type?: string;

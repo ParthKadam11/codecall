@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "../lib/cn";
-import { LiquidThemeToggle } from "./bencho/LiquidThemeToggle";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
   return (
@@ -12,7 +12,7 @@ export function SiteHeader() {
         >
           CodeCall
         </NavLink>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <nav
             className="flex items-center gap-0.5 text-[13px] font-semibold tracking-[-0.01em]"
             aria-label="Primary"
@@ -21,7 +21,7 @@ export function SiteHeader() {
               to="/how"
               className={({ isActive }) =>
                 cn(
-                  "rounded-full px-3 py-1.5 text-mute transition-colors hover:text-ink",
+                  "rounded-full px-3 py-1.5 text-mute transition-opacity hover:text-ink",
                   isActive && "text-ink",
                 )
               }
@@ -32,19 +32,17 @@ export function SiteHeader() {
               to="/session"
               className={({ isActive }) =>
                 cn(
-                  "rounded-full px-3.5 py-1.5 transition-colors",
+                  "rounded-full px-3.5 py-1.5 transition-opacity",
                   isActive
-                    ? "bg-ink text-fog"
-                    : "bg-blue text-white hover:bg-blue-hover",
+                    ? "bg-fill text-ink"
+                    : "bg-accent text-fog hover:bg-accent-hover",
                 )
               }
             >
               Start
             </NavLink>
           </nav>
-          <div className="origin-center scale-[0.62]">
-            <LiquidThemeToggle />
-          </div>
+          <ThemeToggle />
         </div>
       </div>
     </header>

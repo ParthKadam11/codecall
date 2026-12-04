@@ -11,7 +11,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <input
       ref={ref}
       className={cn(
-        "w-full min-w-0 rounded-2xl border border-rule bg-elevated px-3.5 py-2.5 text-[15px] font-medium tracking-[-0.011em] text-ink outline-none transition-[border-color,box-shadow,background-color] placeholder:font-medium placeholder:text-mute/70 focus:border-blue focus:shadow-[0_0_0_3px_var(--glow)]",
+        "w-full min-w-0 rounded-2xl border border-rule bg-elevated px-4 py-3.5 text-[16px] font-medium leading-normal tracking-[-0.011em] text-ink outline-none placeholder:font-medium placeholder:text-mute/70 focus:border-ink focus:shadow-[0_0_0_3px_var(--accent-soft)]",
         className,
       )}
       {...props}

@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "./components/bencho/bencho-tokens.css";
 
-/* Brodline for display; Figtree carries UI until a local face exists. */
 @font-face {
   font-family: "Brodline";
   src: local("Brodline"), local("Broadline");
@@ -20,9 +19,9 @@
   --color-fog: var(--fog);
   --color-snow: var(--snow);
   --color-rule: var(--rule);
-  --color-blue: var(--blue);
-  --color-blue-hover: var(--blue-hover);
-  --color-blue-soft: var(--blue-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
   --color-live: var(--live);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
@@ -38,9 +37,9 @@
   --fog: #f5f5f7;
   --snow: #ffffff;
   --rule: #d2d2d7;
-  --blue: #0071e3;
-  --blue-hover: #0077ed;
-  --blue-soft: rgba(0, 113, 227, 0.1);
+  --accent: #1d1d1f;
+  --accent-hover: #000000;
+  --accent-soft: rgba(29, 29, 31, 0.08);
   --live: #008009;
   --warn: #b25000;
   --danger: #d70015;
@@ -56,9 +55,9 @@
   --fog: #000000;
   --snow: #1c1c1e;
   --rule: #2c2c2e;
-  --blue: #0a84ff;
-  --blue-hover: #409cff;
-  --blue-soft: rgba(10, 132, 255, 0.14);
+  --accent: #f5f5f7;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(245, 245, 247, 0.12);
   --live: #30d158;
   --warn: #ff9f0a;
   --danger: #ff453a;
@@ -82,7 +81,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--blue) 22%, transparent);
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
   }
 
   button,

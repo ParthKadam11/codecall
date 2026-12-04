@@ -1,17 +1,16 @@
 import type { CallState } from "@codecall/shared";
 import * as ScrollArea from "@radix-ui/react-scroll-area";
-import { ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
+import { LoaderCircle, Mic, Pause, Play, RefreshCw } from "lucide-react";
 import {
   AnimatePresence,
   motion,
   useReducedMotion,
 } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Field } from "../components/bencho/Field";
-import { SlideConfirm } from "../components/bencho/slide-confirm/SlideConfirm";
 import { ImpactFlash } from "../components/ImpactFlash";
-import { LivePulse } from "../components/LivePulse";
 import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { VoiceOrb } from "../components/VoiceOrb";
 import { useImpactFlash } from "../hooks/useImpactFlash";
 import { fetchHealth, indexRepo } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -33,6 +32,38 @@ function roleLabel(role: TranscriptLine["role"]): string {
   return "System";
 }
 
+function statusParts(
+  callState: CallState,
+  voiceStarting: boolean,
+  micLive: boolean,
+  wsStatus: string,
+): string[] {
+  const parts: string[] = [];
+  if (voiceStarting) parts.push("Starting");
+  else if (callState === "tool_pending") parts.push("Tools");
+  else if (callState === "idle") parts.push("Idle");
+  else parts.push(callState.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase()));
+
+  if (micLive) parts.push("Mic on");
+  else if (callState !== "idle" || voiceStarting) parts.push("Mic off");
+
+  if (wsStatus === "connecting") parts.push("Connecting");
+  else if (wsStatus === "closed" || wsStatus === "error") parts.push("Offline");
+
+  return parts;
+}
+
+function voiceOrbState(
+  callState: CallState,
+  voiceStarting: boolean,
+): "idle" | "listening" | "thinking" | "speaking" | "paused" {
+  if (voiceStarting || callState === "listening") return "listening";
+  if (callState === "speaking") return "speaking";
+  if (callState === "thinking" || callState === "tool_pending") return "thinking";
+  if (callState === "queued") return "paused";
+  return "idle";
+}
+
 export function SessionPage() {
   const reduce = useReducedMotion();
   const { flash, triggerImpact } = useImpactFlash();
@@ -51,13 +82,13 @@ export function SessionPage() {
   const [textInput, setTextInput] = useState("");
   const [degradeHint, setDegradeHint] = useState<string | null>(null);
   const [micLive, setMicLive] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
   const playerRef = useRef<PcmPlayer | null>(null);
-  const logEndRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const historyEndRef = useRef<HTMLDivElement | null>(null);
   const indexingRef = useRef(false);
   const pendingUserRef = useRef<string | null>(null);
   const sendCoyoteRef = useRef(0);
@@ -180,22 +211,27 @@ export function SessionPage() {
   }, [repoId, callState, wsStatus]);
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    historyEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [transcript, partial]);
 
   const canCall = Boolean(repoId) && wsStatus === "open";
-  const stateLabel = useMemo(
-    () => (voiceStarting ? "starting" : callState.replaceAll("_", " ")),
-    [callState, voiceStarting],
-  );
   const liveActive =
     voiceStarting ||
     callState === "listening" ||
     callState === "speaking" ||
     callState === "thinking" ||
     callState === "tool_pending";
-  const speaking = callState === "speaking";
-  const bargeArmed = callState !== "idle" || inCoyote(bargeCoyoteRef);
+  const status = useMemo(
+    () => statusParts(callState, voiceStarting, micLive, wsStatus),
+    [callState, voiceStarting, micLive, wsStatus],
+  );
+  const orb = voiceOrbState(callState, voiceStarting);
+
+  const chatLines = useMemo(() => {
+    const keep = 6;
+    return transcript.slice(-keep);
+  }, [transcript]);
 
   async function onIndex() {
     if (indexingRef.current) return;
@@ -262,7 +298,18 @@ export function SessionPage() {
     }
   }
 
-  function endCall() {
+  function pauseVoice() {
+    if (callState === "speaking") {
+      stopPlayback();
+      armCoyote(bargeCoyoteRef);
+      try {
+        sessionRef.current?.send({ type: "barge_in" });
+      } catch {
+        /* ignore */
+      }
+      setCallState("listening");
+      return;
+    }
     forceClearLocal();
     setCallState("idle");
     try {
@@ -270,18 +317,6 @@ export function SessionPage() {
     } catch {
       /* ignore */
     }
-  }
-
-  function bargeIn() {
-    if (!bargeArmed && callState === "idle") return;
-    stopPlayback();
-    armCoyote(bargeCoyoteRef);
-    try {
-      sessionRef.current?.send({ type: "barge_in" });
-    } catch {
-      /* ignore */
-    }
-    setCallState("listening");
   }
 
   function sendText() {
@@ -326,282 +361,276 @@ export function SessionPage() {
   }
 
   return (
-    <main className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-5xl grid-rows-1 px-5 sm:px-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-8">
+    <main className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-5xl flex-col gap-8 px-5 py-8 sm:px-6 sm:py-10">
       <ImpactFlash active={flash} />
 
-      <aside className="flex flex-col gap-8 border-b border-rule/50 py-8 lg:border-b-0 lg:py-10">
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={springSoft}
-        >
-          <div className="flex items-end gap-2">
-            <Field
-              label="Repository"
-              type="url"
-              value={url}
-              onChange={setUrl}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void onIndex();
-              }}
-              className="min-w-0 flex-1"
-              aria-label="GitHub repository URL"
-            />
-            <Button
-              variant="quiet"
-              className="mb-1.5 shrink-0"
-              disabled={busy}
-              onClick={() => void onIndex()}
-            >
-              {busy ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              ) : (
-                "Load"
-              )}
-            </Button>
-          </div>
-          <p
-            className={cn(
-              "type-meta mt-2.5 truncate",
-              repoId ? "text-live" : "text-mute",
-            )}
+      <motion.section
+        initial={reduce ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={springSoft}
+      >
+        <h2 className="type-title text-[15px] text-ink">Repository Link</h2>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <Input
+            type="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void onIndex();
+            }}
+            placeholder="https://github.com/owner/repo"
+            aria-label="GitHub repository URL"
+            className="min-h-[3.25rem] flex-1"
+          />
+          <Button
+            variant="solid"
+            className="h-[3.25rem] shrink-0 px-6"
+            disabled={busy}
+            onClick={() => void onIndex()}
           >
-            {repoId ? repoId : wsStatus === "open" ? "Ready" : wsStatus}
-            {repoStatus ? ` · ${repoStatus}` : ""}
-          </p>
-          <AnimatePresence>
-            {error ? (
-              <motion.p
-                key="err"
-                role="alert"
-                className="mt-2 text-[13px] font-medium text-danger"
-                initial={reduce ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-              >
-                {error}
-              </motion.p>
-            ) : null}
-          </AnimatePresence>
-          <AnimatePresence>
-            {degradeHint ? (
-              <motion.p
-                key="deg"
-                className="mt-2 text-[12px] font-medium text-mute"
-                initial={reduce ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                {degradeHint}{" "}
-                <button
-                  type="button"
-                  className="cursor-pointer text-blue underline-offset-2 hover:underline"
-                  onClick={() => setDegradeHint(null)}
-                >
-                  Dismiss
-                </button>
-              </motion.p>
-            ) : null}
-          </AnimatePresence>
-        </motion.div>
-
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...springSoft, delay: 0.04 }}
+            {busy ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+            ) : (
+              "Link"
+            )}
+          </Button>
+        </div>
+        <p
+          className={cn(
+            "type-meta mt-2.5 truncate",
+            repoId ? "text-live" : "text-mute",
+          )}
         >
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <motion.span
-                className={cn(
-                  "size-2 rounded-full",
-                  liveActive ? "bg-blue" : "bg-rule",
-                )}
-                animate={
-                  liveActive && !reduce
-                    ? { scale: [1, 1.35, 1], opacity: [1, 0.7, 1] }
-                    : { scale: 1, opacity: 1 }
-                }
-                transition={
-                  liveActive
-                    ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" }
-                    : undefined
-                }
-                aria-hidden
-              />
-              <p className="font-display text-[15px] font-semibold capitalize tracking-[-0.02em]">
-                {stateLabel}
-              </p>
-            </div>
-            <LivePulse active={liveActive} speaking={speaking} />
-          </div>
-          <div className="flex flex-col items-stretch gap-3">
-            <div
-              className={cn(
-                "origin-left scale-[0.78] sm:scale-[0.84]",
-                !canCall && !inCoyote(voiceCoyoteRef) && "pointer-events-none opacity-40",
-              )}
+          {repoId ? repoId : wsStatus === "open" ? "Ready" : wsStatus}
+          {repoStatus ? ` · ${repoStatus}` : ""}
+        </p>
+        <AnimatePresence>
+          {error ? (
+            <motion.p
+              key="err"
+              role="alert"
+              className="mt-2 text-[13px] font-medium text-danger"
+              initial={reduce ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
             >
-              <SlideConfirm
-                width={248}
-                idleLabel="Slide to start"
-                doneLabel="Listening"
-                onConfirm={() => void startVoice()}
-              />
-            </div>
-            <Button variant="quiet" className="w-[min(100%,12.5rem)]" onClick={endCall}>
-              End
-            </Button>
-          </div>
-        </motion.div>
+              {error}
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
+        <AnimatePresence>
+          {degradeHint ? (
+            <motion.p
+              key="deg"
+              className="mt-2 text-[12px] font-medium text-mute"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              {degradeHint}{" "}
+              <button
+                type="button"
+                className="cursor-pointer text-ink underline-offset-2 hover:underline"
+                onClick={() => setDegradeHint(null)}
+              >
+                Dismiss
+              </button>
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
+      </motion.section>
 
-        <motion.div
+      <motion.section
+        className="flex flex-wrap items-center gap-4"
+        initial={reduce ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...springSoft, delay: 0.04 }}
+      >
+        <VoiceOrb state={orb} />
+        <div className="min-w-0 flex-1">
+          <p className="type-meta text-mute">System</p>
+          <p className="mt-0.5 text-[15px] font-semibold tracking-[-0.02em] text-ink">
+            {status.join(" · ")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="solid"
+            disabled={liveActive || (!canCall && !inCoyote(voiceCoyoteRef))}
+            onClick={() => void startVoice()}
+          >
+            <Play className="size-3.5" aria-hidden />
+            Start
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={!liveActive}
+            onClick={pauseVoice}
+          >
+            <Pause className="size-3.5" aria-hidden />
+            Pause
+          </Button>
+          {wsStatus !== "open" ? (
+            <Button variant="ghost" onClick={reconnect}>
+              <RefreshCw className="size-3.5" aria-hidden />
+              Reconnect
+            </Button>
+          ) : null}
+        </div>
+      </motion.section>
+
+      <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.85fr)]">
+        <motion.section
+          className="flex min-h-[28rem] flex-col"
+          aria-label="Chat"
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...springSoft, delay: 0.08 }}
         >
-          <div className="flex items-end gap-2">
-            <Field
-              label="Message"
-              type="text"
-              value={textInput}
-              onChange={setTextInput}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") sendText();
-              }}
-              className="min-w-0 flex-1"
-              aria-label="Text message"
-            />
-            <Button
-              variant="solid"
-              className="mb-1.5 shrink-0"
-              disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
-              onClick={sendText}
-            >
-              Send
-            </Button>
+          <div className="mb-3 flex items-center gap-2">
+            <Mic className="size-3.5 text-mute" aria-hidden />
+            <h2 className="type-title text-[15px] text-ink">Chat</h2>
           </div>
-        </motion.div>
 
-        <div>
-          <button
-            type="button"
-            className="flex cursor-pointer items-center gap-1 text-[12px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:text-ink"
-            aria-expanded={showMore}
-            onClick={() => setShowMore((v) => !v)}
-          >
-            More
-            <motion.span
-              animate={{ rotate: showMore ? 180 : 0 }}
-              transition={springSoft}
-              className="inline-flex"
-            >
-              <ChevronDown className="size-3.5" aria-hidden />
-            </motion.span>
-          </button>
-          <AnimatePresence initial={false}>
-            {showMore ? (
-              <motion.div
-                className="mt-3 space-y-2 overflow-hidden"
-                initial={reduce ? false : { height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.22 }}
-              >
-                <Button
-                  variant="quiet"
-                  className="w-full"
-                  disabled={!bargeArmed}
-                  onClick={bargeIn}
-                >
-                  Barge in
-                </Button>
-                {wsStatus !== "open" ? (
-                  <Button variant="solid" className="w-full" onClick={reconnect}>
-                    <RefreshCw className="size-3.5" aria-hidden />
-                    Reconnect
-                  </Button>
-                ) : (
-                  <p className="type-meta px-1 text-mute">
-                    Mic {micLive ? "on" : "off"}
+          <div className="flex min-h-0 flex-1 flex-col rounded-[24px] bg-elevated px-4 py-4 sm:px-5">
+            <ScrollArea.Root className="min-h-0 flex-1">
+              <ScrollArea.Viewport className="h-full max-h-[min(22rem,42vh)] w-full">
+                {chatLines.length === 0 && !partial ? (
+                  <p className="type-body py-8 text-center text-[14px] text-mute">
+                    Ask about the repo.
                   </p>
-                )}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </div>
-      </aside>
+                ) : null}
+                <AnimatePresence initial={false}>
+                  {chatLines.map((line) => {
+                    const isUser = line.role === "user";
+                    const isSystem = line.role === "system";
+                    return (
+                      <motion.article
+                        key={line.id}
+                        layout
+                        initial={reduce ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={springLayout}
+                        className={cn(
+                          "mb-4 max-w-[95%]",
+                          isUser ? "ml-auto" : "mr-auto",
+                          line.pending && "opacity-60",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "rounded-2xl px-4 py-3",
+                            isUser
+                              ? "bg-accent text-fog"
+                              : isSystem
+                                ? "bg-fill text-mute"
+                                : "bg-fog text-ink",
+                          )}
+                        >
+                          <p
+                            className={cn(
+                              "mb-1 text-[11px] font-semibold tracking-[-0.01em]",
+                              isUser ? "text-fog/70" : "text-mute",
+                            )}
+                          >
+                            {roleLabel(line.role)}
+                            {line.pending ? "…" : ""}
+                          </p>
+                          <p
+                            className={cn(
+                              "m-0 text-[15px] font-medium leading-relaxed tracking-[-0.011em]",
+                              isSystem && "text-[13px]",
+                            )}
+                          >
+                            {line.text}
+                          </p>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </AnimatePresence>
+                {partial ? (
+                  <article className="mb-4 ml-auto max-w-[95%] opacity-60">
+                    <div className="rounded-2xl bg-accent/80 px-4 py-3 text-fog">
+                      <p className="mb-1 text-[11px] font-semibold text-fog/70">You</p>
+                      <p className="m-0 text-[15px] font-medium leading-relaxed">
+                        {partial}
+                      </p>
+                    </div>
+                  </article>
+                ) : null}
+                <div ref={chatEndRef} />
+              </ScrollArea.Viewport>
+            </ScrollArea.Root>
 
-      <section className="min-h-0 py-8 lg:py-10" aria-label="Transcript">
-        <ScrollArea.Root className="h-[min(36rem,calc(100vh-6rem))]">
-          <ScrollArea.Viewport className="h-full w-full pr-3">
-            {transcript.length === 0 && !partial ? (
-              <motion.p
-                className="type-body pt-2 text-[15px] text-mute"
-                initial={reduce ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
+            <div className="mt-4 flex items-end gap-2 border-t border-rule/50 pt-4">
+              <Input
+                type="text"
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") sendText();
+                }}
+                placeholder="Message the repo"
+                aria-label="Text message"
+                className="min-h-[3rem]"
+              />
+              <Button
+                variant="solid"
+                className="h-[3rem] shrink-0 px-5"
+                disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
+                onClick={sendText}
               >
-                No messages yet.
-              </motion.p>
-            ) : null}
+                Send
+              </Button>
+            </div>
+          </div>
+        </motion.section>
 
-            <AnimatePresence initial={false}>
-              {transcript.map((line) => {
-                const isUser = line.role === "user";
-                const isSystem = line.role === "system";
-                return (
-                  <motion.article
-                    key={line.id}
-                    layout
-                    initial={reduce ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={springLayout}
+        <motion.section
+          className="flex min-h-[28rem] flex-col"
+          aria-label="History"
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...springSoft, delay: 0.1 }}
+        >
+          <h2 className="type-title mb-3 text-[15px] text-ink">History</h2>
+          <ScrollArea.Root className="min-h-0 flex-1">
+            <ScrollArea.Viewport className="h-full max-h-[min(32rem,58vh)] w-full pr-2">
+              {transcript.length === 0 ? (
+                <p className="type-body text-[14px] text-mute">No turns yet.</p>
+              ) : null}
+              {transcript.map((line) => (
+                <article
+                  key={`hist-${line.id}`}
+                  className="mb-4 border-b border-rule/40 pb-3 last:border-b-0"
+                >
+                  <p className="type-meta mb-1 text-mute">
+                    {roleLabel(line.role)}
+                    {line.pending ? "…" : ""}
+                  </p>
+                  <p
                     className={cn(
-                      "mb-5 max-w-2xl",
-                      isUser && "ml-auto text-right",
+                      "m-0 text-[13px] font-medium leading-relaxed text-ink",
+                      line.role === "system" && "text-mute",
                       line.pending && "opacity-60",
                     )}
                   >
-                    <p
-                      className={cn(
-                        "mb-1 text-[11px] font-semibold tracking-[-0.01em]",
-                        isUser ? "text-blue" : isSystem ? "text-warn" : "text-mute",
-                      )}
-                    >
-                      {roleLabel(line.role)}
-                      {line.pending ? "…" : ""}
-                    </p>
-                    <p
-                      className={cn(
-                        "m-0 text-[15px] font-medium leading-relaxed tracking-[-0.011em] text-ink",
-                        isSystem && "text-[13px] text-mute",
-                      )}
-                    >
-                      {line.text}
-                    </p>
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
-
-            {partial ? (
-              <article className="mb-5 ml-auto max-w-2xl text-right opacity-55">
-                <p className="mb-1 text-[11px] font-semibold text-blue">You</p>
-                <p className="m-0 text-[15px] font-medium leading-relaxed tracking-[-0.011em]">
-                  {partial}
-                </p>
-              </article>
-            ) : null}
-            <div ref={logEndRef} />
-          </ScrollArea.Viewport>
-          <ScrollArea.Scrollbar
-            orientation="vertical"
-            className="flex w-1 touch-none select-none p-0.5"
-          >
-            <ScrollArea.Thumb className="relative flex-1 rounded-full bg-ink/15" />
-          </ScrollArea.Scrollbar>
-        </ScrollArea.Root>
-      </section>
+                    {line.text}
+                  </p>
+                </article>
+              ))}
+              <div ref={historyEndRef} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar
+              orientation="vertical"
+              className="flex w-1 touch-none select-none p-0.5"
+            >
+              <ScrollArea.Thumb className="relative flex-1 rounded-full bg-ink/15" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </motion.section>
+      </div>
     </main>
   );
 }

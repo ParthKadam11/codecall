@@ -33,9 +33,9 @@
   --bencho-glass-rgb: 255, 255, 255;
   --bencho-shadow-rgb: 29, 29, 31;
   --bencho-wash: 0.06;
-  --bencho-pick: #0071e3;
-  --bencho-signal: #0071e3;
-  --bencho-focus: #0071e3;
+  --bencho-pick: #1d1d1f;
+  --bencho-signal: #1d1d1f;
+  --bencho-focus: #1d1d1f;
   --bencho-ok: #008009;
   --bencho-ember: #b25000;
 }
@@ -71,9 +71,9 @@
   --bencho-elev-rgb: 28, 28, 30;
   --bencho-shadow-rgb: 0, 0, 0;
   --bencho-wash: 0.09;
-  --bencho-pick: #0a84ff;
-  --bencho-signal: #0a84ff;
-  --bencho-focus: #0a84ff;
+  --bencho-pick: #f5f5f7;
+  --bencho-signal: #f5f5f7;
+  --bencho-focus: #f5f5f7;
   --bencho-ok: #30d158;
   --bencho-ember: #ff9f0a;
 }

@@ -29,3 +29,5 @@ Read `spec.md` before large changes. Prefer small, commit-sized slices. Never gi
 - Stub providers OK when keys missing; real providers when env is set.
 - Keep changes focused; match existing file style.
 - Do not open PRs by default: commit directly to `master` with a short one-line message when the user asks to commit.
+- Never add yourself (or any AI) as a git co-author; no `Co-authored-by` trailers in commits.
+

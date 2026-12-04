@@ -1,5 +1,6 @@
 import type { ServerEvent } from "@codecall/shared";
 import { budget } from "../budget.js";
+import { recordTurnTiming } from "../metrics.js";
 import { getLatestMeta } from "../repo/cache.js";
 import type { LlmMessage, LlmProvider, TtsProvider } from "../providers/types.js";
 import { CODE_TOOL_DEFINITIONS } from "./codeTools.js";
@@ -43,7 +44,7 @@ async function deliverReply(opts: {
   emit: (event: ServerEvent) => void;
   signal?: AbortSignal;
 }): Promise<TextTurnResult> {
-  const path = opts.speak ? "hosted" : "text";
+  const path = (opts.speak ? "hosted" : "text") as "hosted" | "text";
   budget.recordLlmSpend(opts.estimatedCostUsd);
 
   opts.emit({
@@ -83,28 +84,20 @@ async function deliverReply(opts: {
     }
   }
 
-  opts.emit({
-    type: "timing",
-    timing: {
-      turnId: opts.turnId,
-      tLlmFirstMs: opts.tLlmFirstMs,
-      tTtsFirstMs,
-      tToolMs: opts.tToolMs,
-      estimatedCostUsd: opts.estimatedCostUsd,
-      path,
-    },
-  });
+  const timing = {
+    turnId: opts.turnId,
+    tLlmFirstMs: opts.tLlmFirstMs,
+    tTtsFirstMs,
+    tToolMs: opts.tToolMs,
+    estimatedCostUsd: opts.estimatedCostUsd,
+    path,
+  };
+  recordTurnTiming(timing);
+  opts.emit({ type: "timing", timing });
 
   return {
     reply: opts.reply,
-    timing: {
-      turnId: opts.turnId,
-      tLlmFirstMs: opts.tLlmFirstMs,
-      tTtsFirstMs,
-      tToolMs: opts.tToolMs,
-      estimatedCostUsd: opts.estimatedCostUsd,
-      path,
-    },
+    timing,
   };
 }
 
@@ -170,28 +163,20 @@ async function streamSpokenAnswer(opts: {
     final: true,
   });
   budget.recordLlmSpend(estimatedCostUsd);
-  opts.emit({
-    type: "timing",
-    timing: {
-      turnId: opts.turnId,
-      tLlmFirstMs,
-      tTtsFirstMs,
-      tToolMs: opts.tToolMs,
-      estimatedCostUsd,
-      path: "hosted",
-    },
-  });
+  const timing = {
+    turnId: opts.turnId,
+    tLlmFirstMs,
+    tTtsFirstMs,
+    tToolMs: opts.tToolMs,
+    estimatedCostUsd,
+    path: "hosted" as const,
+  };
+  recordTurnTiming(timing);
+  opts.emit({ type: "timing", timing });
 
   return {
     reply,
-    timing: {
-      turnId: opts.turnId,
-      tLlmFirstMs,
-      tTtsFirstMs,
-      tToolMs: opts.tToolMs,
-      estimatedCostUsd,
-      path: "hosted",
-    },
+    timing,
   };
 }
 

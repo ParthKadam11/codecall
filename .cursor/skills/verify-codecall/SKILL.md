@@ -62,6 +62,13 @@ export CODECALL_VERIFY_REPO_ID=sindresorhus/is
 node .cursor/skills/verify-codecall/scripts/drive-session-text.mjs
 ```
 
+**Latency harness** (`GET /api/metrics/latency` + optional text probes; hosted p50 needs voice keys):
+
+```bash
+export CODECALL_VERIFY_REPO_ID=sindresorhus/is
+node .cursor/skills/verify-codecall/scripts/drive-latency.mjs
+```
+
 Stable handles: route paths `/health`, `/api/repos`, `/api/tools/*`, `/ws/session`. Do not use pixel coordinates. Do not call internal setters.
 
 ## Evidence

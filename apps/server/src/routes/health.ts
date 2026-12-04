@@ -22,6 +22,7 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
         fallbackConfigured: caps.fallback,
         groqConfigured: Boolean(env.groqApiKey),
         deepgramConfigured: Boolean(env.deepgramApiKey),
+        cartesiaConfigured: Boolean(env.cartesiaApiKey),
       },
       budget: budget.snapshot(),
     };

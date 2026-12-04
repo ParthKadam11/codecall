@@ -30,6 +30,7 @@ export const env = {
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
   cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",
+  cartesiaModel: process.env.CARTESIA_MODEL ?? "sonic-turbo",
   whisperUrl: process.env.WHISPER_URL ?? "",
   piperUrl: process.env.PIPER_URL ?? "",
 };

@@ -45,6 +45,7 @@ export async function fetchHealth() {
       llm: string;
       groqConfigured?: boolean;
       deepgramConfigured?: boolean;
+      cartesiaConfigured?: boolean;
     };
     budget: {
       activeVoiceSessions: number;

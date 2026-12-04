@@ -1,4 +1,5 @@
 import { env, voiceProvidersConfigured } from "../config.js";
+import { CartesiaTtsProvider } from "./cartesia.js";
 import { DeepgramSttProvider } from "./deepgram.js";
 import { GroqLlmProvider } from "./groq.js";
 import { StubLlmProvider, StubSttProvider, StubTtsProvider } from "./stub.js";
@@ -29,6 +30,13 @@ export function resolveStt(): SttProvider {
 }
 
 export function resolveTts(): TtsProvider {
+  if (env.cartesiaApiKey) {
+    return new CartesiaTtsProvider(
+      env.cartesiaApiKey,
+      env.cartesiaVoiceId || undefined,
+      env.cartesiaModel,
+    );
+  }
   return new StubTtsProvider();
 }
 
@@ -38,13 +46,12 @@ export function resolveProviders(): ProviderBundle {
   const stt = resolveStt();
   const tts = resolveTts();
 
-  if (caps.hosted || stt.name === "deepgram") {
-    return {
-      stt,
-      tts,
-      llm,
-      path: stt.name === "deepgram" ? "hosted" : caps.hosted ? "hosted" : "stub",
-    };
+  if (caps.hosted) {
+    return { stt, tts, llm, path: "hosted" };
+  }
+
+  if (stt.name === "deepgram" || tts.name === "cartesia") {
+    return { stt, tts, llm, path: "hosted" };
   }
 
   if (caps.fallback) {

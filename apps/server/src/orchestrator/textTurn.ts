@@ -208,14 +208,22 @@ export async function runTextTurn(opts: {
   const t0 = Date.now();
 
   if (!budget.canUseLlm()) {
+    opts.emit({
+      type: "error",
+      code: "llm_budget",
+      message:
+        "Daily LLM budget spent. Continuing with a short canned reply (text only).",
+      recoverable: true,
+    });
     const reply =
       "The daily language model budget is used up. Try again tomorrow or raise LLM_DAILY_BUDGET_USD.";
+    // Never spend remaining voice budget speaking the outage line.
     return deliverReply({
       reply,
       turnId,
       t0,
       estimatedCostUsd: 0,
-      speak: opts.speak,
+      speak: undefined,
       emit: opts.emit,
       signal: opts.signal,
     });

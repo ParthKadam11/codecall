@@ -7,6 +7,7 @@ import {
   writeMeta,
   type RepoMeta,
 } from "./cache.js";
+import { buildFtsIndex, ftsIndexExists } from "./fts.js";
 import { downloadTarball, resolveDefaultSha, RepoIngestError } from "./github.js";
 import { unpackTarballToDir } from "./unpack.js";
 
@@ -32,6 +33,9 @@ export async function indexPublicRepo(input: {
       (await loadLatestFromDiskIfNeeded(owner, repo, sha)) ??
       null;
     if (existing?.status === "ready" && existing.sha === sha) {
+      if (!ftsIndexExists(paths.ftsPath)) {
+        buildFtsIndex(paths.treeDir, existing.files, paths.ftsPath);
+      }
       rememberMeta(existing);
       return { ok: true, meta: existing, cacheHit: true };
     }
@@ -39,6 +43,9 @@ export async function indexPublicRepo(input: {
     // Also check in-memory for same sha
     const mem = getLatestMeta(repoId);
     if (mem?.sha === sha && mem.status === "ready") {
+      if (!ftsIndexExists(paths.ftsPath)) {
+        buildFtsIndex(paths.treeDir, mem.files, paths.ftsPath);
+      }
       return { ok: true, meta: mem, cacheHit: true };
     }
 
@@ -47,6 +54,8 @@ export async function indexPublicRepo(input: {
       tarball,
       paths.treeDir,
     );
+
+    buildFtsIndex(paths.treeDir, files, paths.ftsPath);
 
     const meta: RepoMeta = {
       repoId,

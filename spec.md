@@ -153,6 +153,6 @@ codecall/
 - [ ] Paste public URL → index (or cache hit) → text and/or voice Q&A  
 - [ ] Citations point at real files/lines; never invent paths  
 - [ ] No-tool hosted voice meets ~800 ms p50 under defined timer  
-- [ ] Tool turns never silent (filler)  
-- [ ] Budgets/slots enforce degrade-to-text  
+- [x] Tool turns never silent (filler)  
+- [x] Budgets/slots enforce degrade-to-text  
 - [ ] No execution of ingested repo code  

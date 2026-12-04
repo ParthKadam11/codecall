@@ -2,6 +2,7 @@ import { ClientEventSchema, type ServerEvent } from "@codecall/shared";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { budget } from "../budget.js";
+import { env } from "../config.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
 import { resolveLlm, resolveStt, resolveTts } from "../providers/router.js";
 import type { LlmMessage, SttLiveSession } from "../providers/types.js";
@@ -19,12 +20,21 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let activeRepoId: string | null = null;
     let sttSession: SttLiveSession | null = null;
     let turnInFlight = false;
+    let maxCallTimer: ReturnType<typeof setTimeout> | null = null;
     const history: LlmMessage[] = [];
     const llm = resolveLlm();
     const stt = resolveStt();
     const tts = resolveTts();
 
+    const clearMaxCallTimer = () => {
+      if (maxCallTimer) {
+        clearTimeout(maxCallTimer);
+        maxCallTimer = null;
+      }
+    };
+
     const releaseVoice = () => {
+      clearMaxCallTimer();
       sttSession?.close();
       sttSession = null;
       if (voiceHeld) {
@@ -33,12 +43,44 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       }
     };
 
+    /** Drop the voice slot and push the client into text-only mode. */
+    const degradeToText = (
+      message: string,
+      code: string = "voice_unavailable",
+    ) => {
+      releaseVoice();
+      send(socket, { type: "error", code, message, recoverable: true });
+      send(socket, {
+        type: "state",
+        state: "idle",
+        detail: "degraded_to_text",
+      });
+    };
+
+    const armMaxCallTimer = () => {
+      clearMaxCallTimer();
+      maxCallTimer = setTimeout(() => {
+        if (!voiceHeld) return;
+        turnAbort?.abort();
+        turnAbort = null;
+        turnInFlight = false;
+        degradeToText(
+          `Voice call limit (${env.maxCallDurationSec}s) reached. Continuing in text.`,
+        );
+      }, env.maxCallDurationSec * 1000);
+    };
+
     const runUtterance = async (userText: string) => {
       const text = userText.trim();
       if (!text || turnInFlight) return;
       turnInFlight = true;
       turnAbort?.abort();
       turnAbort = new AbortController();
+
+      // Mid-call voice budget: keep answering in text, drop the slot.
+      if (voiceHeld && !budget.canContinueVoice()) {
+        degradeToText("Daily voice budget reached. Continuing in text.");
+      }
 
       send(socket, {
         type: "transcript",
@@ -74,7 +116,14 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         while (history.length > 12) history.shift();
       } finally {
         turnInFlight = false;
-        if (voiceHeld) {
+        if (voiceHeld && !budget.canContinueVoice()) {
+          degradeToText("Daily voice budget reached. Continuing in text.");
+        } else if (voiceHeld && !budget.canUseLlm()) {
+          degradeToText(
+            "Daily LLM budget spent. Continuing in text.",
+            "llm_budget",
+          );
+        } else if (voiceHeld) {
           send(socket, { type: "state", state: "listening" });
         } else {
           send(socket, { type: "state", state: "idle" });
@@ -115,21 +164,12 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           if (event.mode === "voice") {
             const gate = budget.canStartVoice();
             if (!gate.ok) {
-              send(socket, {
-                type: "error",
-                code: "voice_unavailable",
-                message: gate.reason,
-                recoverable: true,
-              });
-              send(socket, {
-                type: "state",
-                state: "queued",
-                detail: gate.reason,
-              });
+              degradeToText(gate.reason);
               return;
             }
             budget.acquireVoiceSlot();
             voiceHeld = true;
+            armMaxCallTimer();
 
             try {
               sttSession?.close();

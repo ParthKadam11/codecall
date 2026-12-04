@@ -26,16 +26,21 @@ class BudgetLedger {
     if (this.activeVoiceSessions >= env.maxConcurrentVoiceSessions) {
       return {
         ok: false,
-        reason: `Voice slots full (${env.maxConcurrentVoiceSessions}). Use text chat.`,
+        reason: `Voice slots full (${env.maxConcurrentVoiceSessions}). Continuing in text.`,
       };
     }
-    if (this.get(this.voiceUsd) >= env.voiceDailyBudgetUsd) {
+    if (!this.canContinueVoice()) {
       return {
         ok: false,
-        reason: "Daily voice budget reached. Use text chat or try later.",
+        reason: "Daily voice budget reached. Continuing in text.",
       };
     }
     return { ok: true };
+  }
+
+  /** Mid-call check: daily voice spend still under budget (slot already held). */
+  canContinueVoice(): boolean {
+    return this.get(this.voiceUsd) < env.voiceDailyBudgetUsd;
   }
 
   canUseLlm(estimatedUsd = 0.002): boolean {

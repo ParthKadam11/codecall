@@ -64,7 +64,7 @@ export class SessionClient {
 export function applyServerEvent(
   event: ServerEvent,
   ctx: {
-    setState: (s: CallState) => void;
+    setState: (s: CallState, detail?: string) => void;
     pushTranscript: (line: TranscriptLine) => void;
     setError: (message: string | null) => void;
     setPartial: (text: string) => void;
@@ -74,7 +74,7 @@ export function applyServerEvent(
 ): void {
   switch (event.type) {
     case "state":
-      ctx.setState(event.state);
+      ctx.setState(event.state, event.detail);
       if (
         event.state === "listening" &&
         event.detail === "barge_in"

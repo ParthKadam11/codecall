@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getLatestMeta, repoPaths, type RepoMeta } from "./cache.js";
+import { buildFtsIndex, ftsIndexExists, searchFts } from "./fts.js";
 import { REPO_LIMITS } from "./limits.js";
 
 export type ToolOk<T> = { ok: true; data: T };
@@ -100,30 +101,11 @@ export async function searchRepo(
   const q = query.trim();
   if (!q) return { ok: false, message: "Empty search query" };
 
-  const hits: Array<{ path: string; line: number; text: string }> = [];
-  const root = treeRoot(meta.data);
-
-  for (const file of meta.data.files) {
-    if (hits.length >= REPO_LIMITS.maxSearchHits) break;
-    let text: string;
-    try {
-      text = await readFile(join(root, file.path), "utf8");
-    } catch {
-      continue;
-    }
-    const lines = text.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      if (hits.length >= REPO_LIMITS.maxSearchHits) break;
-      const line = lines[i] ?? "";
-      if (line.toLowerCase().includes(q.toLowerCase())) {
-        hits.push({
-          path: file.path,
-          line: i + 1,
-          text: line.slice(0, 240),
-        });
-      }
-    }
+  const paths = repoPaths(meta.data.owner, meta.data.repo, meta.data.sha);
+  if (!ftsIndexExists(paths.ftsPath)) {
+    buildFtsIndex(paths.treeDir, meta.data.files, paths.ftsPath);
   }
 
+  const hits = searchFts(paths.ftsPath, q, REPO_LIMITS.maxSearchHits);
   return { ok: true, data: { hits } };
 }

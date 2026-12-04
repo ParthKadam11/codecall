@@ -145,13 +145,23 @@ export function SessionPage() {
           if (
             code === "stt_stub" ||
             code === "tts_stub" ||
-            code === "voice_unavailable"
+            code === "voice_unavailable" ||
+            code === "llm_budget"
           ) {
             setDegradeHint(event.message);
           }
+          if (code === "voice_unavailable" || code === "llm_budget") {
+            forceClearLocal();
+            setCallState("idle");
+          }
         }
         applyServerEvent(event, {
-          setState: (s) => {
+          setState: (s, detail) => {
+            if (s === "queued" || detail === "degraded_to_text") {
+              forceClearLocal();
+              setCallState("idle");
+              return;
+            }
             setCallState(s);
             if (s === "listening" || s === "speaking") setVoiceStarting(false);
             if (s === "speaking") armCoyote(bargeCoyoteRef, COYOTE_MS * 2);

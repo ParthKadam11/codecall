@@ -2,6 +2,9 @@ import { ClientEventSchema, type ServerEvent } from "@codecall/shared";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { budget } from "../budget.js";
+import { runTextTurn } from "../orchestrator/textTurn.js";
+import { resolveLlm } from "../providers/router.js";
+import type { LlmMessage } from "../providers/types.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
@@ -9,11 +12,12 @@ function send(socket: WebSocket, event: ServerEvent): void {
   }
 }
 
-//Session WebSocket — wires client events to budget/slots. Full orchestrator (STT→LLM→TTS) attaches here next.
- 
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/ws/session", { websocket: true }, (socket) => {
     let voiceHeld = false;
+    let turnAbort: AbortController | null = null;
+    const history: LlmMessage[] = [];
+    const llm = resolveLlm();
 
     const release = () => {
       if (voiceHeld) {
@@ -22,7 +26,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       }
     };
 
-    socket.on("message", (raw) => {
+    const handleMessage = async (raw: unknown) => {
       let json: unknown;
       try {
         json = JSON.parse(String(raw));
@@ -76,11 +80,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           break;
         }
         case "end_call": {
+          turnAbort?.abort();
+          turnAbort = null;
           release();
           send(socket, { type: "state", state: "idle" });
           break;
         }
         case "barge_in": {
+          turnAbort?.abort();
+          turnAbort = null;
           send(socket, { type: "state", state: "listening", detail: "barge_in" });
           break;
         }
@@ -93,6 +101,8 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           break;
         }
         case "text_message": {
+          turnAbort?.abort();
+          turnAbort = new AbortController();
           send(socket, {
             type: "transcript",
             role: "user",
@@ -100,30 +110,44 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
             final: true,
           });
           send(socket, { type: "state", state: "thinking" });
-          // Stub assistant reply until LLM provider is wired
-          const reply =
-            "Text path is live. Wire the LLM provider and tools next for real answers.";
-          send(socket, {
-            type: "transcript",
-            role: "assistant",
-            text: reply,
-            final: true,
+
+          const { reply } = await runTextTurn({
+            llm,
+            history,
+            userText: event.text,
+            emit: (e) => send(socket, e),
+            signal: turnAbort.signal,
           });
+
+          history.push({ role: "user", content: event.text });
+          history.push({ role: "assistant", content: reply });
+          // Keep follow-up context bounded
+          while (history.length > 12) history.shift();
+
           send(socket, { type: "state", state: "idle" });
           break;
         }
         case "audio": {
-          // PCM will forward to Deepgram live session once STT is connected
           void event.chunkBase64;
           break;
         }
         default:
           break;
       }
+    };
+
+    socket.on("message", (raw) => {
+      void handleMessage(raw);
     });
 
-    socket.on("close", release);
-    socket.on("error", release);
+    socket.on("close", () => {
+      turnAbort?.abort();
+      release();
+    });
+    socket.on("error", () => {
+      turnAbort?.abort();
+      release();
+    });
 
     send(socket, { type: "state", state: "idle", detail: "connected" });
   });

@@ -48,7 +48,7 @@ export function App() {
     fetchHealth()
       .then((h) => {
         setHealthLine(
-          `providers=${h.providers.path}/${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions} · budget $${h.budget.voiceUsdToday.toFixed(2)}/$${h.budget.voiceBudgetUsd}`,
+          `llm=${h.providers.llm} · voice ${h.budget.activeVoiceSessions}/${h.budget.maxVoiceSessions} · voice$${h.budget.voiceUsdToday.toFixed(2)}/$${h.budget.voiceBudgetUsd}`,
         );
       })
       .catch(() => setHealthLine("server offline"));

@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { budget } from "../budget.js";
-import { voiceProvidersConfigured } from "../config.js";
-import { resolveProviders } from "../providers/router.js";
+import { env, voiceProvidersConfigured } from "../config.js";
+import { resolveLlm, resolveProviders } from "../providers/router.js";
 
 export async function healthRoutes(app: FastifyInstance): Promise<void> {
   app.get("/health", async () => {
     const providers = resolveProviders();
+    const llm = resolveLlm();
     const caps = voiceProvidersConfigured();
     return {
       ok: true,
@@ -14,9 +15,11 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
         path: providers.path,
         stt: providers.stt.name,
         tts: providers.tts.name,
-        llm: providers.llm.name,
+        llm: llm.name,
+        llmModel: env.llmModel,
         hostedConfigured: caps.hosted,
         fallbackConfigured: caps.fallback,
+        groqConfigured: Boolean(env.groqApiKey),
       },
       budget: budget.snapshot(),
     };

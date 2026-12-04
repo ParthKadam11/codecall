@@ -95,6 +95,13 @@ export function applyServerEvent(
         text: event.text,
       });
       break;
+    case "timing":
+      ctx.pushTranscript({
+        id: crypto.randomUUID(),
+        role: "system",
+        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
+      });
+      break;
     default:
       break;
   }

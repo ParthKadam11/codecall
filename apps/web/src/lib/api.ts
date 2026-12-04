@@ -26,7 +26,13 @@ export async function fetchHealth() {
   if (!res.ok) throw new Error("Health check failed");
   return res.json() as Promise<{
     ok: boolean;
-    providers: { path: string; stt: string; tts: string; llm: string };
+    providers: {
+      path: string;
+      stt: string;
+      tts: string;
+      llm: string;
+      groqConfigured?: boolean;
+    };
     budget: {
       activeVoiceSessions: number;
       maxVoiceSessions: number;

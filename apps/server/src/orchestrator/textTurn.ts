@@ -6,6 +6,7 @@ import { CODE_TOOL_DEFINITIONS } from "./codeTools.js";
 import { executeCodeTool } from "./runTool.js";
 import { SentenceFlusher } from "./sentenceFlush.js";
 import { speakText } from "./speakText.js";
+import { armToolFiller } from "./toolFiller.js";
 
 const SYSTEM_PROMPT = `You are CodeCall, a voice-friendly coding assistant for one indexed GitHub repository.
 Answer in at most 1-2 short spoken sentences. No markdown, no code dumps, no bullet lists.
@@ -282,47 +283,61 @@ export async function runTextTurn(opts: {
 
       opts.emit({ type: "state", state: "tool_pending" });
       const toolStarted = Date.now();
+      const filler =
+        opts.speak != null
+          ? armToolFiller({
+              tts: opts.speak.tts,
+              onAudio: opts.speak.onAudio,
+              emit: opts.emit,
+              turnId,
+              signal: opts.signal,
+            })
+          : null;
 
-      for (const call of result.toolCalls) {
-        opts.emit({
-          type: "tool_start",
-          name: call.name,
-          args: call.arguments,
-        });
+      try {
+        for (const call of result.toolCalls) {
+          opts.emit({
+            type: "tool_start",
+            name: call.name,
+            args: call.arguments,
+          });
 
-        if (!opts.repoId) {
-          const payload = { error: "No repoId for tools" };
+          if (!opts.repoId) {
+            const payload = { error: "No repoId for tools" };
+            messages.push({
+              role: "tool",
+              toolCallId: call.id,
+              name: call.name,
+              content: JSON.stringify(payload),
+            });
+            opts.emit({
+              type: "tool_end",
+              name: call.name,
+              ok: false,
+              summary: "missing repo",
+            });
+            continue;
+          }
+
+          const exec = await executeCodeTool(opts.repoId, call);
           messages.push({
             role: "tool",
             toolCallId: call.id,
             name: call.name,
-            content: JSON.stringify(payload),
+            content: JSON.stringify(exec.payload).slice(0, 12_000),
           });
           opts.emit({
             type: "tool_end",
             name: call.name,
-            ok: false,
-            summary: "missing repo",
+            ok: exec.ok,
+            summary: exec.summary,
           });
-          continue;
+          if (exec.cite) {
+            opts.emit({ type: "cite", cite: exec.cite });
+          }
         }
-
-        const exec = await executeCodeTool(opts.repoId, call);
-        messages.push({
-          role: "tool",
-          toolCallId: call.id,
-          name: call.name,
-          content: JSON.stringify(exec.payload).slice(0, 12_000),
-        });
-        opts.emit({
-          type: "tool_end",
-          name: call.name,
-          ok: exec.ok,
-          summary: exec.summary,
-        });
-        if (exec.cite) {
-          opts.emit({ type: "cite", cite: exec.cite });
-        }
+      } finally {
+        filler?.cancel();
       }
 
       tToolMs = (tToolMs ?? 0) + (Date.now() - toolStarted);

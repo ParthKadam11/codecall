@@ -2,6 +2,7 @@ import type { CallState } from "@codecall/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchHealth, indexRepo } from "./lib/api";
 import { pcm16ToBase64, startMicPcm, type MicHandle } from "./lib/mic";
+import { PcmPlayer } from "./lib/playback";
 import {
   SessionClient,
   applyServerEvent,
@@ -32,6 +33,7 @@ export function App() {
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
+  const playerRef = useRef<PcmPlayer | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
   const pushTranscript = (line: TranscriptLine) => {
@@ -44,7 +46,13 @@ export function App() {
     setMicLive(false);
   };
 
+  const stopPlayback = () => {
+    playerRef.current?.stop();
+  };
+
   useEffect(() => {
+    const player = new PcmPlayer();
+    playerRef.current = player;
     const client = new SessionClient({
       onStatus: setWsStatus,
       onEvent: (event) =>
@@ -53,12 +61,20 @@ export function App() {
           pushTranscript,
           setError,
           setPartial,
+          onAudio(chunkBase64, mime) {
+            player.enqueueBase64(chunkBase64, mime);
+          },
+          onBargeLocal() {
+            player.stop();
+          },
         }),
     });
     sessionRef.current = client;
     client.connect();
     return () => {
       stopMic();
+      player.close();
+      playerRef.current = null;
       client.close();
     };
   }, []);
@@ -66,6 +82,7 @@ export function App() {
   useEffect(() => {
     if (callState === "idle" || callState === "queued" || callState === "error") {
       stopMic();
+      stopPlayback();
     }
   }, [callState]);
 
@@ -116,6 +133,8 @@ export function App() {
     setError(null);
     try {
       stopMic();
+      stopPlayback();
+      await playerRef.current?.unlock();
       const mic = await startMicPcm((pcm) => {
         sessionRef.current?.send({
           type: "audio",
@@ -142,7 +161,13 @@ export function App() {
 
   function endCall() {
     stopMic();
+    stopPlayback();
     sessionRef.current?.send({ type: "end_call" });
+  }
+
+  function bargeIn() {
+    stopPlayback();
+    sessionRef.current?.send({ type: "barge_in" });
   }
 
   function sendText() {
@@ -256,9 +281,7 @@ export function App() {
                 <button
                   type="button"
                   disabled={callState === "idle"}
-                  onClick={() =>
-                    sessionRef.current?.send({ type: "barge_in" })
-                  }
+                  onClick={bargeIn}
                 >
                   Barge in
                 </button>

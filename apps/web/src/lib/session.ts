@@ -68,11 +68,19 @@ export function applyServerEvent(
     pushTranscript: (line: TranscriptLine) => void;
     setError: (message: string | null) => void;
     setPartial: (text: string) => void;
+    onAudio?: (chunkBase64: string, mime: string) => void;
+    onBargeLocal?: () => void;
   },
 ): void {
   switch (event.type) {
     case "state":
       ctx.setState(event.state);
+      if (
+        event.state === "listening" &&
+        event.detail === "barge_in"
+      ) {
+        ctx.onBargeLocal?.();
+      }
       break;
     case "transcript":
       ctx.pushTranscript({
@@ -80,7 +88,11 @@ export function applyServerEvent(
         role: event.role,
         text: event.text,
       });
-      if (event.role === "user") ctx.setPartial("");
+      if (event.role === "user") {
+        ctx.setPartial("");
+        // New user turn: stop leftover TTS locally
+        ctx.onBargeLocal?.();
+      }
       break;
     case "partial_transcript":
       ctx.setPartial(event.text);
@@ -89,17 +101,16 @@ export function applyServerEvent(
       ctx.setError(event.message);
       break;
     case "speak":
-      ctx.pushTranscript({
-        id: crypto.randomUUID(),
-        role: "assistant",
-        text: event.text,
-      });
+      // Text already arrives via transcript; speak is a voice cue only
+      break;
+    case "audio":
+      ctx.onAudio?.(event.chunkBase64, event.mime);
       break;
     case "timing":
       ctx.pushTranscript({
         id: crypto.randomUUID(),
         role: "system",
-        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms tools=${event.timing.tToolMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
+        text: `timing turn=${event.timing.turnId.slice(0, 8)} llm_first=${event.timing.tLlmFirstMs ?? "–"}ms tts_first=${event.timing.tTtsFirstMs ?? "–"}ms tools=${event.timing.tToolMs ?? "–"}ms cost~$${event.timing.estimatedCostUsd ?? 0}`,
       });
       break;
     case "tool_start":

@@ -27,4 +27,5 @@ Read `spec.md` before large changes. Prefer small, commit-sized slices. Never gi
 - Vertical slice before perfect plumbing when adding voice features.
 - Sentence-flush TTS; barge-in cancels LLM/TTS immediately.
 - Stub providers OK when keys missing; real providers when env is set.
-- Keep PRs/changes focused; match existing file style.
+- Keep changes focused; match existing file style.
+- Do not open PRs by default: commit directly to `master` with a short one-line message when the user asks to commit.

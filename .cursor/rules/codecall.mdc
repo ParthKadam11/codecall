@@ -20,3 +20,5 @@ Follow root `spec.md` and `cursor.rules`. Do not git commit unless the user asks
 
 - Small commit-sized changes; TypeScript strict; match existing patterns
 - No unsolicited README churn; no secrets in the client
+- Prefer direct commits to `master` with a short one-line message; do not open PRs unless asked
+

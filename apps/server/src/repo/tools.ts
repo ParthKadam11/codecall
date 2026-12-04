@@ -1,8 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { getLatestMeta, repoPaths, type RepoMeta } from "./cache.js";
 import { buildFtsIndex, ftsIndexExists, searchFts } from "./fts.js";
 import { REPO_LIMITS } from "./limits.js";
+import {
+  PathEscapeError,
+  assertReadableTextPath,
+  normalizeRelPath,
+  resolveInsideTree,
+} from "./safety.js";
 
 export type ToolOk<T> = { ok: true; data: T };
 export type ToolErr = { ok: false; message: string };
@@ -51,15 +56,35 @@ export async function readRepoFile(
   const meta = requireMeta(repoId);
   if (!meta.ok) return meta;
 
-  const rel = path.replace(/\\/g, "/").replace(/^\/+/, "");
+  let rel: string;
+  try {
+    rel = normalizeRelPath(path);
+    assertReadableTextPath(rel);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof PathEscapeError ? err.message : "Invalid path",
+    };
+  }
+
   const known = meta.data.files.some((f) => f.path === rel);
   if (!known) {
     return { ok: false, message: `File not found in index: ${rel}` };
   }
 
-  const abs = join(treeRoot(meta.data), rel);
+  let abs: string;
+  try {
+    abs = resolveInsideTree(treeRoot(meta.data), rel);
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof PathEscapeError ? err.message : "Invalid path",
+    };
+  }
+
   let text: string;
   try {
+    // Read-only UTF-8 — never spawn/eval/import from the tree.
     text = await readFile(abs, "utf8");
   } catch {
     return { ok: false, message: `Could not read file: ${rel}` };

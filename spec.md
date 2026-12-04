@@ -155,4 +155,4 @@ codecall/
 - [ ] No-tool hosted voice meets ~800 ms p50 under defined timer  
 - [x] Tool turns never silent (filler)  
 - [x] Budgets/slots enforce degrade-to-text  
-- [ ] No execution of ingested repo code  
+- [x] No execution of ingested repo code (read-only path-jailed tools; no spawn/eval/import from tree)  

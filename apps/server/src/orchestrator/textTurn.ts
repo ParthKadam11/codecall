@@ -1,9 +1,11 @@
 import type { ServerEvent } from "@codecall/shared";
 import { budget } from "../budget.js";
 import { getLatestMeta } from "../repo/cache.js";
-import type { LlmMessage, LlmProvider } from "../providers/types.js";
+import type { LlmMessage, LlmProvider, TtsProvider } from "../providers/types.js";
 import { CODE_TOOL_DEFINITIONS } from "./codeTools.js";
 import { executeCodeTool } from "./runTool.js";
+import { SentenceFlusher } from "./sentenceFlush.js";
+import { speakText } from "./speakText.js";
 
 const SYSTEM_PROMPT = `You are CodeCall, a voice-friendly coding assistant for one indexed GitHub repository.
 Answer in at most 1-2 short spoken sentences. No markdown, no code dumps, no bullet lists.
@@ -15,19 +17,189 @@ export type TextTurnResult = {
   timing: {
     turnId: string;
     tLlmFirstMs?: number;
+    tTtsFirstMs?: number;
     tToolMs?: number;
     estimatedCostUsd: number;
-    path: "text";
+    path: "text" | "hosted";
   };
 };
 
 const MAX_TOOL_ROUNDS = 3;
+
+export type SpeakOpts = {
+  tts: TtsProvider;
+  onAudio: (chunk: Buffer) => void;
+};
+
+async function deliverReply(opts: {
+  reply: string;
+  turnId: string;
+  t0: number;
+  tLlmFirstMs?: number;
+  tToolMs?: number;
+  estimatedCostUsd: number;
+  speak?: SpeakOpts;
+  emit: (event: ServerEvent) => void;
+  signal?: AbortSignal;
+}): Promise<TextTurnResult> {
+  const path = opts.speak ? "hosted" : "text";
+  budget.recordLlmSpend(opts.estimatedCostUsd);
+
+  opts.emit({
+    type: "transcript",
+    role: "assistant",
+    text: opts.reply,
+    final: true,
+  });
+
+  let tTtsFirstMs: number | undefined;
+
+  if (opts.speak && opts.reply.trim()) {
+    opts.emit({ type: "speak", text: opts.reply, turnId: opts.turnId });
+    opts.emit({ type: "state", state: "speaking" });
+    try {
+      const spoken = await speakText({
+        text: opts.reply,
+        tts: opts.speak.tts,
+        onAudio: opts.speak.onAudio,
+        signal: opts.signal,
+        startedAt: opts.t0,
+      });
+      tTtsFirstMs = spoken.tTtsFirstMs;
+      if (spoken.charsSpoken > 0) {
+        // Rough Cartesia-ish estimate until real metering lands
+        budget.recordVoiceSpend(spoken.charsSpoken * 0.000015);
+      }
+    } catch (err) {
+      if (!opts.signal?.aborted) {
+        opts.emit({
+          type: "error",
+          code: "tts_error",
+          message: err instanceof Error ? err.message : "TTS failed",
+          recoverable: true,
+        });
+      }
+    }
+  }
+
+  opts.emit({
+    type: "timing",
+    timing: {
+      turnId: opts.turnId,
+      tLlmFirstMs: opts.tLlmFirstMs,
+      tTtsFirstMs,
+      tToolMs: opts.tToolMs,
+      estimatedCostUsd: opts.estimatedCostUsd,
+      path,
+    },
+  });
+
+  return {
+    reply: opts.reply,
+    timing: {
+      turnId: opts.turnId,
+      tLlmFirstMs: opts.tLlmFirstMs,
+      tTtsFirstMs,
+      tToolMs: opts.tToolMs,
+      estimatedCostUsd: opts.estimatedCostUsd,
+      path,
+    },
+  };
+}
+
+/** Stream final spoken answer (no tools) with sentence-flush TTS. */
+async function streamSpokenAnswer(opts: {
+  llm: LlmProvider;
+  messages: LlmMessage[];
+  turnId: string;
+  t0: number;
+  tLlmFirstMs?: number;
+  tToolMs?: number;
+  estimatedCostUsd: number;
+  speak: SpeakOpts;
+  emit: (event: ServerEvent) => void;
+  signal?: AbortSignal;
+}): Promise<TextTurnResult> {
+  let reply = "";
+  let tLlmFirstMs = opts.tLlmFirstMs;
+  let tTtsFirstMs: number | undefined;
+  let estimatedCostUsd = opts.estimatedCostUsd + 0.002;
+
+  opts.emit({ type: "state", state: "speaking" });
+
+  const flusher = new SentenceFlusher(async (unit) => {
+    await opts.speak.tts.synthesize(
+      unit,
+      {
+        onAudio(chunk) {
+          if (tTtsFirstMs == null) tTtsFirstMs = Date.now() - opts.t0;
+          opts.speak.onAudio(chunk);
+        },
+        onDone() {},
+        onError() {},
+      },
+      opts.signal,
+    );
+    budget.recordVoiceSpend(unit.length * 0.000015);
+  });
+
+  for await (const ev of opts.llm.chatStream(opts.messages, [], opts.signal)) {
+    if (ev.type === "token") {
+      if (tLlmFirstMs == null) tLlmFirstMs = Date.now() - opts.t0;
+      reply += ev.text;
+      await flusher.push(ev.text);
+    }
+  }
+  await flusher.end();
+
+  reply = reply.replace(/\s+/g, " ").trim();
+  if (!reply) {
+    reply = "I could not form an answer from the repo tools.";
+  }
+
+  opts.emit({
+    type: "speak",
+    text: reply,
+    turnId: opts.turnId,
+  });
+  opts.emit({
+    type: "transcript",
+    role: "assistant",
+    text: reply,
+    final: true,
+  });
+  budget.recordLlmSpend(estimatedCostUsd);
+  opts.emit({
+    type: "timing",
+    timing: {
+      turnId: opts.turnId,
+      tLlmFirstMs,
+      tTtsFirstMs,
+      tToolMs: opts.tToolMs,
+      estimatedCostUsd,
+      path: "hosted",
+    },
+  });
+
+  return {
+    reply,
+    timing: {
+      turnId: opts.turnId,
+      tLlmFirstMs,
+      tTtsFirstMs,
+      tToolMs: opts.tToolMs,
+      estimatedCostUsd,
+      path: "hosted",
+    },
+  };
+}
 
 export async function runTextTurn(opts: {
   llm: LlmProvider;
   history: LlmMessage[];
   userText: string;
   repoId?: string;
+  speak?: SpeakOpts;
   emit: (event: ServerEvent) => void;
   signal?: AbortSignal;
 }): Promise<TextTurnResult> {
@@ -37,11 +209,15 @@ export async function runTextTurn(opts: {
   if (!budget.canUseLlm()) {
     const reply =
       "The daily language model budget is used up. Try again tomorrow or raise LLM_DAILY_BUDGET_USD.";
-    opts.emit({ type: "transcript", role: "assistant", text: reply, final: true });
-    return {
+    return deliverReply({
       reply,
-      timing: { turnId, estimatedCostUsd: 0, path: "text" },
-    };
+      turnId,
+      t0,
+      estimatedCostUsd: 0,
+      speak: opts.speak,
+      emit: opts.emit,
+      signal: opts.signal,
+    });
   }
 
   const repoMeta = opts.repoId ? getLatestMeta(opts.repoId) : null;
@@ -61,6 +237,20 @@ export async function runTextTurn(opts: {
   let estimatedCostUsd = 0;
 
   try {
+    // Voice + no tools: stream tokens and sentence-flush to TTS for lower TTFB
+    if (opts.speak && tools.length === 0) {
+      return await streamSpokenAnswer({
+        llm: opts.llm,
+        messages,
+        turnId,
+        t0,
+        estimatedCostUsd,
+        speak: opts.speak,
+        emit: opts.emit,
+        signal: opts.signal,
+      });
+    }
+
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       if (tLlmFirstMs == null) tLlmFirstMs = Date.now() - t0;
       const result = await opts.llm.chat(messages, tools, opts.signal);
@@ -70,27 +260,18 @@ export async function runTextTurn(opts: {
         const reply =
           result.content.trim() ||
           "I could not form an answer from the repo tools.";
-        budget.recordLlmSpend(estimatedCostUsd);
-        opts.emit({
-          type: "transcript",
-          role: "assistant",
-          text: reply,
-          final: true,
-        });
-        opts.emit({
-          type: "timing",
-          timing: {
-            turnId,
-            tLlmFirstMs,
-            tToolMs,
-            estimatedCostUsd,
-            path: "text",
-          },
-        });
-        return {
+
+        return deliverReply({
           reply,
-          timing: { turnId, tLlmFirstMs, tToolMs, estimatedCostUsd, path: "text" },
-        };
+          turnId,
+          t0,
+          tLlmFirstMs,
+          tToolMs,
+          estimatedCostUsd,
+          speak: opts.speak,
+          emit: opts.emit,
+          signal: opts.signal,
+        });
       }
 
       messages.push({
@@ -148,28 +329,37 @@ export async function runTextTurn(opts: {
       opts.emit({ type: "state", state: "thinking" });
     }
 
-    // Tool loop exhausted — one final no-tool answer
-    const finale = await opts.llm.chat(messages, [], opts.signal);
-    estimatedCostUsd += 0.002;
-    budget.recordLlmSpend(estimatedCostUsd);
-    const reply =
-      finale.content.trim() ||
-      "I looked through the repo tools but could not finish a short answer.";
-    opts.emit({ type: "transcript", role: "assistant", text: reply, final: true });
-    opts.emit({
-      type: "timing",
-      timing: {
+    // Tool loop exhausted — stream final spoken answer when voice, else chat
+    if (opts.speak) {
+      return await streamSpokenAnswer({
+        llm: opts.llm,
+        messages,
         turnId,
+        t0,
         tLlmFirstMs,
         tToolMs,
         estimatedCostUsd,
-        path: "text",
-      },
-    });
-    return {
+        speak: opts.speak,
+        emit: opts.emit,
+        signal: opts.signal,
+      });
+    }
+
+    const finale = await opts.llm.chat(messages, [], opts.signal);
+    estimatedCostUsd += 0.002;
+    const reply =
+      finale.content.trim() ||
+      "I looked through the repo tools but could not finish a short answer.";
+    return deliverReply({
       reply,
-      timing: { turnId, tLlmFirstMs, tToolMs, estimatedCostUsd, path: "text" },
-    };
+      turnId,
+      t0,
+      tLlmFirstMs,
+      tToolMs,
+      estimatedCostUsd,
+      emit: opts.emit,
+      signal: opts.signal,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "LLM request failed";
     opts.emit({
@@ -182,7 +372,13 @@ export async function runTextTurn(opts: {
     opts.emit({ type: "transcript", role: "assistant", text: reply, final: true });
     return {
       reply,
-      timing: { turnId, tLlmFirstMs, tToolMs, estimatedCostUsd: 0, path: "text" },
+      timing: {
+        turnId,
+        tLlmFirstMs,
+        tToolMs,
+        estimatedCostUsd: 0,
+        path: opts.speak ? "hosted" : "text",
+      },
     };
   }
 }

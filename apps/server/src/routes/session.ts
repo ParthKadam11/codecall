@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { budget } from "../budget.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
-import { resolveLlm, resolveStt } from "../providers/router.js";
+import { resolveLlm, resolveStt, resolveTts } from "../providers/router.js";
 import type { LlmMessage, SttLiveSession } from "../providers/types.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
@@ -22,6 +22,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     const history: LlmMessage[] = [];
     const llm = resolveLlm();
     const stt = resolveStt();
+    const tts = resolveTts();
 
     const releaseVoice = () => {
       sttSession?.close();
@@ -53,6 +54,18 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           history,
           userText: text,
           repoId: activeRepoId ?? undefined,
+          speak: voiceHeld
+            ? {
+                tts,
+                onAudio(chunk) {
+                  send(socket, {
+                    type: "audio",
+                    chunkBase64: chunk.toString("base64"),
+                    mime: "audio/pcm;rate=16000",
+                  });
+                },
+              }
+            : undefined,
           emit: (e) => send(socket, e),
           signal: turnAbort.signal,
         });
@@ -142,6 +155,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   code: "stt_stub",
                   message:
                     "Deepgram is not configured (DEEPGRAM_API_KEY). Voice audio will not transcribe until the key is set.",
+                  recoverable: true,
+                });
+              }
+              if (tts.name === "stub-tts") {
+                send(socket, {
+                  type: "error",
+                  code: "tts_stub",
+                  message:
+                    "Cartesia is not configured (CARTESIA_API_KEY). Replies will not be spoken until the key is set.",
                   recoverable: true,
                 });
               }

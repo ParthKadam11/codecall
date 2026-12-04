@@ -1,0 +1,17 @@
+{
+  "name": "codecall",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Voice + text agent for talking to a public GitHub repo",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @codecall/server --filter @codecall/web dev",
+    "dev:server": "pnpm --filter @codecall/server dev",
+    "dev:web": "pnpm --filter @codecall/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

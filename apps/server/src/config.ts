@@ -1,0 +1,45 @@
+import { config as loadEnv } from "dotenv";
+import { resolve } from "node:path";
+
+loadEnv({ path: resolve(process.cwd(), "../../.env") });
+loadEnv();
+
+function num(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw == null || raw === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export const env = {
+  port: num("PORT", 8787),
+  host: process.env.HOST ?? "0.0.0.0",
+  logLevel: process.env.LOG_LEVEL ?? "info",
+  dataDir: process.env.DATA_DIR ?? "./data",
+  voiceDailyBudgetUsd: num("VOICE_DAILY_BUDGET_USD", 5),
+  llmDailyBudgetUsd: num("LLM_DAILY_BUDGET_USD", 5),
+  maxConcurrentVoiceSessions: num("MAX_CONCURRENT_VOICE_SESSIONS", 2),
+  maxCallDurationSec: num("MAX_CALL_DURATION_SEC", 300),
+  repoCacheMaxGb: num("REPO_CACHE_MAX_GB", 8),
+  githubToken: process.env.GITHUB_TOKEN ?? "",
+  groqApiKey: process.env.GROQ_API_KEY ?? "",
+  openaiApiKey: process.env.OPENAI_API_KEY ?? "",
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
+  llmProvider: process.env.LLM_PROVIDER ?? "groq",
+  llmModel: process.env.LLM_MODEL ?? "llama-3.3-70b-versatile",
+  deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
+  cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
+  cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",
+  whisperUrl: process.env.WHISPER_URL ?? "",
+  piperUrl: process.env.PIPER_URL ?? "",
+};
+
+export function voiceProvidersConfigured(): {
+  hosted: boolean;
+  fallback: boolean;
+} {
+  return {
+    hosted: Boolean(env.deepgramApiKey && env.cartesiaApiKey),
+    fallback: Boolean(env.whisperUrl && env.piperUrl),
+  };
+}

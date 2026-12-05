@@ -1,0 +1,231 @@
+import type {
+  LlmChatResult,
+  LlmMessage,
+  LlmProvider,
+  LlmStreamEvent,
+  LlmToolCall,
+} from "./types.js";
+
+type ChatChunk = {
+  choices?: Array<{
+    delta?: {
+      content?: string | null;
+      tool_calls?: Array<{
+        index?: number;
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }>;
+    };
+    finish_reason?: string | null;
+  }>;
+};
+
+type ApiMessage = {
+  role: string;
+  content?: string | null;
+  name?: string;
+  tool_call_id?: string;
+  tool_calls?: Array<{
+    id: string;
+    type: "function";
+    function: { name: string; arguments: string };
+  }>;
+};
+
+export type OpenAiCompatibleOpts = {
+  /** Reported in /health and logs */
+  name?: string;
+  /** e.g. https://api.groq.com/openai/v1 or http://127.0.0.1:11434/v1 */
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+};
+
+function normalizeBaseUrl(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
+function toApiMessages(messages: LlmMessage[]): ApiMessage[] {
+  return messages.map((m) => {
+    if (m.role === "tool") {
+      return {
+        role: "tool",
+        content: m.content,
+        tool_call_id: m.toolCallId,
+      };
+    }
+    if (m.role === "assistant" && m.toolCalls?.length) {
+      return {
+        role: "assistant",
+        content: m.content || null,
+        tool_calls: m.toolCalls.map((c) => ({
+          id: c.id,
+          type: "function" as const,
+          function: {
+            name: c.name,
+            arguments: JSON.stringify(c.arguments ?? {}),
+          },
+        })),
+      };
+    }
+    return {
+      role: m.role,
+      content: m.content,
+      name: m.name,
+    };
+  });
+}
+
+function parseArgs(raw: string | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * OpenAI Chat Completions–compatible LLM (Groq, OpenRouter, Ollama, LM Studio, Together, …).
+ */
+export class OpenAiCompatibleLlmProvider implements LlmProvider {
+  readonly name: string;
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly model: string;
+
+  constructor(opts: OpenAiCompatibleOpts) {
+    this.name = opts.name ?? "openai_compatible";
+    this.baseUrl = normalizeBaseUrl(opts.baseUrl);
+    this.apiKey = opts.apiKey;
+    this.model = opts.model;
+  }
+
+  private headers(): Record<string, string> {
+    const h: Record<string, string> = {
+      "content-type": "application/json",
+    };
+    if (this.apiKey) {
+      h.authorization = `Bearer ${this.apiKey}`;
+    }
+    return h;
+  }
+
+  async chat(
+    messages: LlmMessage[],
+    tools: unknown[],
+    signal?: AbortSignal,
+  ): Promise<LlmChatResult> {
+    const body: Record<string, unknown> = {
+      model: this.model,
+      stream: false,
+      temperature: 0.3,
+      max_tokens: 500,
+      messages: toApiMessages(messages),
+    };
+    if (tools.length > 0) {
+      body.tools = tools;
+      body.tool_choice = "auto";
+    }
+
+    const res = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify(body),
+      signal,
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      throw new Error(
+        `${this.name} error ${res.status}: ${errBody.slice(0, 240)}`,
+      );
+    }
+
+    const json = (await res.json()) as {
+      choices?: Array<{
+        message?: {
+          content?: string | null;
+          tool_calls?: Array<{
+            id: string;
+            function?: { name?: string; arguments?: string };
+          }>;
+        };
+      }>;
+    };
+
+    const msg = json.choices?.[0]?.message;
+    const toolCalls: LlmToolCall[] = (msg?.tool_calls ?? []).map((c) => ({
+      id: c.id,
+      name: c.function?.name ?? "unknown",
+      arguments: parseArgs(c.function?.arguments),
+    }));
+
+    return {
+      content: (msg?.content ?? "").trim(),
+      toolCalls,
+    };
+  }
+
+  async *chatStream(
+    messages: LlmMessage[],
+    tools: unknown[],
+    signal?: AbortSignal,
+  ): AsyncIterable<LlmStreamEvent> {
+    // Streaming final answers omit tools to keep the token stream simple.
+    void tools;
+    const res = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({
+        model: this.model,
+        stream: true,
+        temperature: 0.4,
+        max_tokens: 180,
+        messages: toApiMessages(messages),
+      }),
+      signal,
+    });
+
+    if (!res.ok || !res.body) {
+      const body = await res.text().catch(() => "");
+      throw new Error(
+        `${this.name} error ${res.status}: ${body.slice(0, 240)}`,
+      );
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        if (data === "[DONE]") {
+          yield { type: "done" };
+          return;
+        }
+        try {
+          const json = JSON.parse(data) as ChatChunk;
+          const token = json.choices?.[0]?.delta?.content;
+          if (token) yield { type: "token", text: token };
+        } catch {
+          /* skip malformed SSE lines */
+        }
+      }
+    }
+
+    yield { type: "done" };
+  }
+}

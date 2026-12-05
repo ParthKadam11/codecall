@@ -18,10 +18,16 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
         stt: stt.name,
         tts: providers.tts.name,
         llm: llm.name,
+        llmProvider: env.llmProvider,
         llmModel: env.llmModel,
+        llmBaseUrlConfigured: Boolean(env.llmBaseUrl),
         hostedConfigured: caps.hosted,
         fallbackConfigured: caps.fallback,
         groqConfigured: Boolean(env.groqApiKey),
+        openaiCompatibleConfigured: Boolean(
+          env.llmBaseUrl &&
+            (env.llmApiKey || env.openaiApiKey || env.llmProvider === "openai_compatible"),
+        ),
         deepgramConfigured: Boolean(env.deepgramApiKey),
         cartesiaConfigured: Boolean(env.cartesiaApiKey),
         whisperConfigured: Boolean(env.whisperUrl),

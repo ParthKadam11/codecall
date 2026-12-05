@@ -3,7 +3,7 @@
  * Kept in shared so the web app can document capability flags without importing server code.
  */
 
-export type VoicePath = "hosted" | "fallback";
+export type VoicePath = "hosted" | "byok" | "local" | "fallback";
 
 export interface SttPartial {
   text: string;

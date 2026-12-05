@@ -28,7 +28,9 @@ export const TurnTimingSchema = z.object({
   tTtsFirstMs: z.number().optional(),
   tToolMs: z.number().optional(),
   estimatedCostUsd: z.number().optional(),
-  path: z.enum(["hosted", "fallback", "text"]).optional(),
+  path: z
+    .enum(["hosted", "byok", "local", "fallback", "text"])
+    .optional(),
 });
 export type TurnTiming = z.infer<typeof TurnTimingSchema>;
 

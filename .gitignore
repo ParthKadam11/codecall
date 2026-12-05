@@ -12,5 +12,6 @@ data/
 coverage
 *.tsbuildinfo
 .vite
+*.excalidraw
 .cursor/skills/verify-codecall/artifacts/
 .cursor/skills/verify-codecall/.scratch/

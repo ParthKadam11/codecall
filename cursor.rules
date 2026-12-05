@@ -11,8 +11,9 @@ Read `spec.md` before large changes. Prefer small, commit-sized slices. Never gi
 - Tools must return real paths/lines only; if missing, say so — never invent files.
 - Never execute, build, or import code from ingested repos (hostile unpack).
 - Cost: enforce voice/LLM budgets and voice slot caps; degrade to text or cold Whisper/Piper — do not fail open on spend.
-- Latency: ~800 ms p50 no-tool first audio (endpoint → first TTS); filler by ~700 ms on slow tools. Measure and log turns.
+- Latency: ~800 ms p50 no-tool first audio (endpoint → first TTS); filler by ~700 ms on slow tools. Measure and log turns. Hosted SLA only unless path is re-benchmarked.
 - Ingest: GitHub tarball by commit SHA + shared cache `owner/repo@sha` — not full git clone as default.
+- Do not invent Excalidraw / diagram assets unless the user asks.
 
 ## Codebase conventions
 

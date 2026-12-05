@@ -26,23 +26,25 @@ CodeCall lets a user paste a **public GitHub repo URL**, then **talk or text** w
 ## 4. Architecture
 
 ```text
-Browser                         VPS                              Vendors
-───────                         ───                              ───────
-UI, VAD, barge-in, playback     API gateway                      Deepgram (live STT)
-Session orchestrator (client)   Provider router + budgets        Cartesia (stream TTS)
-                                 Tarball FTS cache + tools        Fast LLM (e.g. Groq)
-                                 LLM proxy (keys server-side)     GitHub (tarball@sha)
-                                 Cold Whisper/Piper (fallback)
+Browser                         Server (keys / budgets)           Pluggable backends
+───────                         ───────────────────────           ──────────────────
+UI, VAD, barge-in, playback     API + WS session                  STT: Deepgram | Whisper | BYOK…
+Session client                  Provider router                   TTS: Cartesia | Piper | BYOK…
+                                 Tarball FTS + code tools          LLM: Groq | OpenAI-compat | Sarvam…
+                                 Budget + slot ledger              GitHub tarball@sha
 ```
+
+Default hot path remains **Deepgram → fast LLM → Cartesia**. Other backends plug in behind the same interfaces (§8).
 
 ### Placement rules
 
 | Concern | Where |
 |---|---|
 | Mic capture, barge-in, playback queue, turn UI | Client |
-| API keys, STT/TTS/LLM calls, budgets, slots | Server |
+| API keys (including BYOK), STT/TTS/LLM calls, budgets, slots | Server |
 | Repo ingest + search index + code tools | Server (shared cache) |
 | Text Q&A (no STT/TTS) | Same tools/LLM; cheapest scale path |
+| Local models | User-run sidecar (Ollama / Whisper / Piper); server calls URLs — not browser WASM in v1 |
 
 ## 5. Functional requirements
 
@@ -100,73 +102,65 @@ Session orchestrator (client)   Provider router + budgets        Cartesia (strea
 
 ## 8. Provider interfaces
 
-All vendor calls behind swapable interfaces:
+All vendor calls behind swappable interfaces in `apps/server/src/providers`:
 
-- `SttProvider` — live streaming STT  
+- `SttProvider` — live / chunked STT  
 - `TtsProvider` — streaming / chunked TTS  
 - `LlmProvider` — chat stream + tools  
 - `Retriever` / code tools — against cached index  
 
 **Launch default:** Deepgram + Cartesia + fast LLM (e.g. Groq).  
-**Fallback:** faster-whisper + Piper when budget/config requires.
+**Cold fallback (already):** Whisper HTTP + Piper when hosted voice is unavailable or budget forces degrade.
 
-Path labels on turns / health: `hosted` | `byok` | `local` | `fallback` | `text`.  
-The **800 ms p50** SLA applies only to the measured hosted Deepgram→Cartesia path unless a path is explicitly re-benchmarked.
+Turn / health path labels: `hosted` | `byok` | `local` | `fallback` | `text`.  
+The **800 ms p50** SLA applies only to measured hosted Deepgram→Cartesia unless a path is re-benchmarked.
 
-## 8b. Provider expansion — BYOK + local (agent roadmap)
+## 8b. Next: BYOK + local (reduce vendor lock-in)
 
-**Goal:** reduce reliance on any single third-party stack without rewriting the orchestrator. New vendors are new classes under `apps/server/src/providers` + router/settings — not special cases in `textTurn` / session.
+**Product goal:** users can bring their own keys or run models on their machine so CodeCall is not locked to Deepgram / Cartesia / Groq. The orchestrator stays owned; vendors stay pluggable.
 
 ### Principles
 
-- Keep `SttProvider` / `TtsProvider` / `LlmProvider` as the only integration surface.
-- Allow **mix-and-match** (e.g. BYOK STT + local LLM + Piper TTS).
-- **BYOK keys stay server-side** (env, server session vault, or local `providers` profile). Never put long-lived user keys in the browser.
-- **Local** means a user-run sidecar (Ollama, Whisper HTTP, Piper/Kokoro), not “must ship giant WASM in v1”.
-- Browser-local (Web Speech, WebLLM, Whisper WASM) is an optional **lite/demo** path later — not the portfolio hot path.
-- Do not require all three keys; LLM-only BYOK can power **text** when voice providers are missing.
-- Budgets: your keys → enforce USD ledger; BYOK → soft/no $ budget but keep rate limits + max call duration; local → `path=local`, best-effort latency.
+1. New vendors = new provider classes + router/env — never special-case inside `textTurn` / session.
+2. **Mix-and-match** allowed (BYOK STT + local LLM + Piper TTS).
+3. **Keys stay server-side** (env or server-held session vault). No long-lived user keys in the browser.
+4. **Local** = user-run sidecar (Ollama, Whisper HTTP, Piper). Browser WASM / WebLLM is optional later, not the v1 path.
+5. LLM-only BYOK can still power **text** when voice providers are missing.
+6. Budgets: platform keys → USD ledger; BYOK → rate limits + max call duration (soft/$ optional); local → `path=local`, best-effort latency.
 
-### Do not
-
-- Bake many SDKs into the hot path before OpenAI-compatible LLM + a provider picker exist.
-- Promise hosted 800 ms for local/BYOK without measurement.
-- Special-case Sarvam (or any vendor) inside the orchestrator.
-
-### Phased plan (follow in order)
+### Phased plan (implement in order)
 
 | Phase | Ship | Done when |
 |---|---|---|
-| **P0** | OpenAI-compatible `LlmProvider` (`baseURL` + `apiKey` + `model`) | One adapter works for Groq-compatible, OpenRouter, Ollama/LM Studio, Together-style endpoints via env |
-| **P1** | Provider picker (session UI and/or env profiles): choose STT / TTS / LLM source | User can select server-default vs BYOK vs local URL; `/health` reports names + path |
-| **P2** | Voice BYOK pack (2–3): e.g. OpenAI Whisper + OpenAI TTS; keep Piper HTTP | Voice works without Deepgram and/or without Cartesia when those keys are set |
-| **P3** | Sarvam adapters (LLM; STT/TTS if APIs fit interfaces) | India-friendly BYOK; same router pattern as other vendors |
-| **P4** | “Local pack” docs + compose/profile: Ollama + Whisper + Piper on user machine | Documented offline/cheap path; `LLM_BASE_URL` / `WHISPER_URL` / `PIPER_URL` |
-| **P5** | Optional browser lite: Web Speech and/or WebLLM | Zero-key demo mode; clearly labeled non-SLA |
+| **P0** | OpenAI-compatible `LlmProvider` (`baseURL` + `apiKey` + `model`) | One adapter covers Groq-compatible, OpenRouter, Ollama, LM Studio, Together via env |
+| **P1** | Provider picker (env profiles first; session UI next) | User/ops can choose STT / TTS / LLM source; `/health` reports names + path |
+| **P2** | Voice BYOK pack (e.g. OpenAI STT + OpenAI TTS; keep Piper) | Voice works without Deepgram and/or without Cartesia |
+| **P3** | Sarvam adapters (LLM first; STT/TTS if APIs fit) | India-friendly BYOK via same router pattern |
+| **P4** | Local pack: Ollama + Whisper + Piper on the user machine | Documented offline/cheap path via `LLM_BASE_URL` / `WHISPER_URL` / `PIPER_URL` |
+| **P5** | Optional browser lite (Web Speech / WebLLM) | Zero-key demo; clearly non-SLA |
 
-### Suggested env shape (extend `.env.example` as phases land)
+### Env shape (land with each phase)
 
 ```text
-# LLM
 LLM_PROVIDER=groq|openai_compatible|sarvam|…
 LLM_BASE_URL=           # e.g. http://127.0.0.1:11434/v1 or OpenRouter
 LLM_API_KEY=
 LLM_MODEL=
 
-# STT / TTS selection (examples)
 STT_PROVIDER=deepgram|whisper_http|openai|sarvam|…
 TTS_PROVIDER=cartesia|piper_http|openai|sarvam|…
 ```
 
-### Implementation notes for agents
+### Agent notes
 
-- Prefer small commits: one provider or one picker slice per commit.
-- Reuse existing Whisper/Piper HTTP providers for local STT/TTS before adding browser WASM.
-- Architecture diagrams: `docs/codecall-data-flow.excalidraw`, `docs/codecall-architecture.excalidraw`.
+- One provider or one picker slice per commit.
+- Reuse Whisper/Piper HTTP before adding browser WASM.
+- Do not promise 800 ms for BYOK/local without measurement.
+- Do not invent Excalidraw / diagram assets unless explicitly asked.
 
 ## 9. Security
 
-- Secrets only in server env; never ship keys to the client.
+- Secrets only in server env (or server vault for BYOK); never ship keys to the client.
 - Public repos only.
 - Hostile archive handling (see §5.1).
 - Read-only tools; no shell against repo contents.
@@ -185,11 +179,11 @@ codecall/
   apps/web/                 # UI, capture, barge-in, playback
   apps/server/              # API, WS, router, budgets, cache, tools
   packages/shared/          # Zod events + shared types
-  services/whisper/         # cold fallback (later)
-  services/piper/           # cold fallback (later)
-  spec.md
+  services/whisper/         # cold fallback sidecar
+  services/piper/           # cold fallback sidecar
+  spec.md                   # product + system source of truth
   cursor.rules
-  .cursor/rules/            # Cursor agent rules
+  .cursor/rules/
   .env.example
 ```
 
@@ -228,9 +222,11 @@ Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols).
 | Daily caps | Voice + LLM USD | Soft-hard via ledger; degrade to text | `VOICE_DAILY_BUDGET_USD`, `LLM_DAILY_BUDGET_USD` |
 | Capacity | Concurrent voice | Default **2** slots / process | `MAX_CONCURRENT_VOICE_SESSIONS` |
 
-Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCostUsd`, and `path` (`hosted` \| `fallback` \| `text`).
+Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCostUsd`, and `path` (`hosted` \| `byok` \| `local` \| `fallback` \| `text`).
 
 ## 13. Success criteria
+
+### Hosted v0 (done / remaining)
 
 - [x] Paste public URL → index (or cache hit) → text and/or voice Q&A (verified hosted path with keys)  
 - [x] Citations point at real files/lines; never invent paths (tool cites grounded against index)  
@@ -239,10 +235,10 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 - [x] Budgets/slots enforce degrade-to-text  
 - [x] No execution of ingested repo code (read-only path-jailed tools; no spawn/eval/import from tree)  
 
-### Provider expansion criteria (see §8b)
+### Provider flexibility (§8b)
 
-- [ ] OpenAI-compatible LLM via `LLM_BASE_URL` (Ollama/OpenRouter/etc.)  
-- [ ] User/ops can pick STT+TTS+LLM source (hosted / BYOK / local) without code edits beyond env/UI  
+- [x] OpenAI-compatible LLM via `LLM_BASE_URL` (Ollama / OpenRouter / etc.)  
+- [ ] Ops/user can pick STT + TTS + LLM source (hosted / BYOK / local) without code edits beyond env/UI  
 - [ ] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
 - [ ] Sarvam (or equivalent regional) BYOK for at least LLM  
 - [ ] Documented local sidecar path (Ollama + Whisper + Piper)  

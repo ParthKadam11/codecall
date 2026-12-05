@@ -26,8 +26,12 @@ export const env = {
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
-  llmProvider: process.env.LLM_PROVIDER ?? "groq",
+  llmProvider: (process.env.LLM_PROVIDER ?? "groq").toLowerCase(),
   llmModel: process.env.LLM_MODEL ?? "qwen/qwen3.8-27b",
+  /** OpenAI-compatible base, e.g. http://127.0.0.1:11434/v1 or https://openrouter.ai/api/v1 */
+  llmBaseUrl: process.env.LLM_BASE_URL ?? "",
+  /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */
+  llmApiKey: process.env.LLM_API_KEY ?? "",
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
   cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",

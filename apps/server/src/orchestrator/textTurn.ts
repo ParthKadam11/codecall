@@ -26,6 +26,19 @@ Never use markdown, code fences, bullet lists, or dashes (including em dashes). 
 Use tools to look up real files and lines. Never invent paths. If you cannot find something, say so clearly.
 When you cite code, prefer tools first, then answer briefly.`;
 
+type TurnPath = "hosted" | "byok" | "local" | "fallback" | "text";
+
+function pathForLlm(llm: LlmProvider, speaking: boolean): TurnPath {
+  if (!speaking) return "text";
+  if (llm.name === "openai_compatible") {
+    // Local vs remote BYOK is refined by the router for /health; turns tag byok.
+    return "byok";
+  }
+  if (llm.name === "openai") return "byok";
+  if (llm.name === "groq") return "hosted";
+  return "hosted";
+}
+
 export type TextTurnResult = {
   reply: string;
   timing: {
@@ -34,7 +47,7 @@ export type TextTurnResult = {
     tTtsFirstMs?: number;
     tToolMs?: number;
     estimatedCostUsd: number;
-    path: "text" | "hosted";
+    path: TurnPath;
   };
 };
 
@@ -52,11 +65,12 @@ async function deliverReply(opts: {
   tLlmFirstMs?: number;
   tToolMs?: number;
   estimatedCostUsd: number;
+  path?: TurnPath;
   speak?: SpeakOpts;
   emit: (event: ServerEvent) => void;
   signal?: AbortSignal;
 }): Promise<TextTurnResult> {
-  const path = (opts.speak ? "hosted" : "text") as "hosted" | "text";
+  const path = opts.path ?? (opts.speak ? "hosted" : "text");
   budget.recordLlmSpend(opts.estimatedCostUsd);
   const reply = sanitizeSpokenReply(opts.reply);
 
@@ -184,7 +198,7 @@ async function streamSpokenAnswer(opts: {
     tTtsFirstMs,
     tToolMs: opts.tToolMs,
     estimatedCostUsd,
-    path: "hosted" as const,
+    path: pathForLlm(opts.llm, true),
   };
   recordTurnTiming(timing);
   opts.emit({ type: "timing", timing });
@@ -278,6 +292,7 @@ export async function runTextTurn(opts: {
           tLlmFirstMs,
           tToolMs,
           estimatedCostUsd,
+          path: pathForLlm(opts.llm, Boolean(opts.speak)),
           speak: opts.speak,
           emit: opts.emit,
           signal: opts.signal,
@@ -382,6 +397,7 @@ export async function runTextTurn(opts: {
       tLlmFirstMs,
       tToolMs,
       estimatedCostUsd,
+      path: pathForLlm(opts.llm, false),
       emit: opts.emit,
       signal: opts.signal,
     });
@@ -402,7 +418,7 @@ export async function runTextTurn(opts: {
         tLlmFirstMs,
         tToolMs,
         estimatedCostUsd: 0,
-        path: opts.speak ? "hosted" : "text",
+        path: pathForLlm(opts.llm, Boolean(opts.speak)),
       },
     };
   }

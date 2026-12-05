@@ -10,12 +10,13 @@ Follow root `spec.md` and `cursor.rules`. Do not git commit unless the user asks
 ## Must preserve
 
 - Hosted voice path default: Deepgram live → fast LLM → Cartesia stream; keys server-side only
+- BYOK / local / extra vendors: follow root `spec.md` §8b (OpenAI-compatible LLM → picker → voice BYOK → Sarvam → local pack); mix-and-match; never put long-lived user keys in the client
 - Text mode on same RAG/tools; voice is budgeted and slot-limited
 - Short spoken answers (1–2 sentences); grounded cites only; never invent paths
 - Never execute ingested repo code; tarball@SHA cache, not reckless full clones
 - Budgets + degrade-to-text (or cold Whisper/Piper); log turn timings/cost
 - Providers behind interfaces in `apps/server/src/providers`; schemas in `@codecall/shared`
-- BYOK / local / extra vendors: follow root `spec.md` §8b (OpenAI-compatible LLM → picker → voice BYOK → Sarvam → local pack); mix-and-match; never put long-lived user keys in the client
+- No unsolicited Excalidraw / diagram files
 
 ## Style
 

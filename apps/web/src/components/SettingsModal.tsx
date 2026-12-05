@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSettings, saveSettings } from "../lib/api";
+import { getAdminToken, setAdminToken } from "../lib/adminToken";
 import {
   CARTESIA_MODELS,
   defaultLlmModel,
@@ -133,6 +134,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const [secrets, setSecrets] = useState<SecretDraft>({});
   const [values, setValues] = useState<ValueDraft>({});
   const [customLlmModel, setCustomLlmModel] = useState(false);
+  const [adminTokenDraft, setAdminTokenDraft] = useState("");
 
   const llmProvider = values.llmProvider ?? "groq";
   const sttProvider = values.sttProvider ?? "auto";
@@ -189,6 +191,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     setOk(null);
     setSecrets({});
     setCustomLlmModel(false);
+    setAdminTokenDraft(getAdminToken());
     fetchSettings()
       .then((v) => {
         if (cancelled) return;
@@ -338,6 +341,12 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     setError(null);
     setOk(null);
     try {
+      if (view?.writeProtected) {
+        if (!adminTokenDraft.trim()) {
+          throw new Error("Admin token required to save settings.");
+        }
+        setAdminToken(adminTokenDraft.trim());
+      }
       const invalid = validateRequired();
       if (invalid) throw new Error(invalid);
 
@@ -512,6 +521,37 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               </p>
             ) : (
               <>
+                {view?.writeProtected ? (
+                  <section className="space-y-3 rounded-[16px] border border-rule/50 bg-elevated/50 px-3 py-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      Admin unlock
+                    </h3>
+                    <p className="text-[12px] font-medium text-mute">
+                      This server requires{" "}
+                      <code className="text-ink">ADMIN_TOKEN</code> to save
+                      settings. Token stays in this browser tab only.
+                    </p>
+                    <Field
+                      id="adminToken"
+                      label="Admin token"
+                      required
+                      hint="Matches ADMIN_TOKEN on the server"
+                    >
+                      <Input
+                        id="adminToken"
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        required
+                        value={adminTokenDraft}
+                        onChange={(e) => setAdminTokenDraft(e.target.value)}
+                        placeholder="Bearer token"
+                        className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                      />
+                    </Field>
+                  </section>
+                ) : null}
+
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
                     Providers

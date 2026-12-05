@@ -10,6 +10,8 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
     return {
       ok: true,
       service: "codecall-server",
+      ready: true,
+      version: "0.1.0",
       providers: {
         path: snap.selection.path,
         stt: snap.selection.stt,

@@ -215,7 +215,8 @@ Copy `.env.local.example` → `.env` for a ready-made local profile (no Deepgram
 - Public repos only.
 - Hostile archive handling (see §5.1).
 - Read-only tools; no shell against repo contents.
-- Rate-limit index and voice starts by IP.
+- Rate-limit index, voice starts, and settings writes by IP.
+- **Settings writes:** when `ADMIN_TOKEN` is set (or `NODE_ENV=production`), `PUT /api/settings` requires `Authorization: Bearer <ADMIN_TOKEN>`. Production without a token denies writes until configured. UI keeps the token in tab `sessionStorage` only.
 
 ## 10. Stack
 
@@ -250,15 +251,16 @@ codecall/
 ## 12b. Deploy (VPS)
 
 ```bash
-cp .env.example .env   # fill GROQ / Deepgram / Cartesia (+ optional GITHUB_TOKEN)
+cp .env.example .env   # ADMIN_TOKEN + GROQ / Deepgram / Cartesia (+ optional GITHUB_TOKEN)
 docker compose up -d --build
-# UI + API via Caddy: http://<host>:8080
+# UI + API via Caddy: http://<host>:8080  (CODECALL_HTTP_PORT)
 # Local / cold voice sidecars (optional):
 #   docker compose --profile local up -d whisper piper
 #   # + Ollama on host — see §8c / .env.local.example
 ```
 
-Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols).
+Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols + settings vault).  
+Compose healthchecks: server `GET /health`, Caddy root. Details: `DEPLOY.md`.
 
 ## 12c. Latency & cost table (targets / estimates)
 
@@ -296,5 +298,11 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 - [x] Sarvam (or equivalent regional) BYOK for at least LLM  
 - [x] Documented local sidecar path (Ollama + Whisper + Piper)  
 - [x] Optional browser lite demo (Web Speech) clearly labeled non-SLA — session picker + settings  
+
+### Deploy readiness
+
+- [x] Docker Compose + Caddy (SPA + `/api` `/health` `/ws`) with healthchecks  
+- [x] `ADMIN_TOKEN` gate + rate limit on settings writes; CORS via `CORS_ORIGIN`  
+- [x] README + DEPLOY.md runbooks  
 
 

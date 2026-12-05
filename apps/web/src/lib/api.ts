@@ -5,6 +5,7 @@ import type {
   SettingsUpdate,
   SettingsView,
 } from "@codecall/shared";
+import { getAdminToken } from "./adminToken";
 
 export async function indexRepo(url: string): Promise<
   IndexRepoResponse & {
@@ -89,9 +90,15 @@ export async function fetchSettings(): Promise<SettingsView> {
 export async function saveSettings(
   patch: SettingsUpdate,
 ): Promise<SettingsView> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  const token = getAdminToken();
+  if (token) headers.authorization = `Bearer ${token}`;
+
   const res = await fetch("/api/settings", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify(patch),
   });
   const data = (await res.json()) as SettingsView & {

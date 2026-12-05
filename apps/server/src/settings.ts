@@ -130,8 +130,13 @@ export async function loadSettingsOverlay(): Promise<void> {
   if (Object.keys(stored).length) applyToEnv(stored);
 }
 
+export function settingsWriteProtected(): boolean {
+  return Boolean(env.adminToken) || env.nodeEnv === "production";
+}
+
 export function getSettingsView(): SettingsView {
   return {
+    writeProtected: settingsWriteProtected(),
     secrets: {
       githubToken: maskSecret(env.githubToken),
       groqApiKey: maskSecret(env.groqApiKey),

@@ -12,10 +12,18 @@ function num(name: string, fallback: number): number {
 }
 
 export const env = {
+  nodeEnv: process.env.NODE_ENV ?? "development",
   port: num("PORT", 8787),
   host: process.env.HOST ?? "0.0.0.0",
   logLevel: process.env.LOG_LEVEL ?? "info",
   dataDir: process.env.DATA_DIR ?? "./data",
+  /**
+   * Bearer token for PUT /api/settings.
+   * Required in production; optional in development (open writes if unset).
+   */
+  adminToken: process.env.ADMIN_TOKEN ?? "",
+  /** Comma-separated origins, or `*` / empty for reflect-all (dev). */
+  corsOrigin: process.env.CORS_ORIGIN ?? "",
   voiceDailyBudgetUsd: num("VOICE_DAILY_BUDGET_USD", 5),
   llmDailyBudgetUsd: num("LLM_DAILY_BUDGET_USD", 5),
   maxConcurrentVoiceSessions: num("MAX_CONCURRENT_VOICE_SESSIONS", 2),
@@ -37,9 +45,9 @@ export const env = {
     process.env.SARVAM_TTS_SPEAKER ?? "simran_en_customer",
   sarvamLanguageCode: process.env.SARVAM_LANGUAGE_CODE ?? "en-IN",
   llmProvider: (process.env.LLM_PROVIDER ?? "groq").toLowerCase(),
-  // llama-3.1-8b-instant: fast + reliable OpenAI tool calls on Groq.
+  // openai/gpt-oss-20b: fast Groq default with reliable OpenAI tool calls.
   // Avoid qwen defaults — they often emit <tool_call> XML and Groq returns tool_use_failed.
-  llmModel: process.env.LLM_MODEL ?? "llama-3.1-8b-instant",
+  llmModel: process.env.LLM_MODEL ?? "openai/gpt-oss-20b",
   /** OpenAI-compatible base, e.g. http://127.0.0.1:11434/v1 or https://openrouter.ai/api/v1 */
   llmBaseUrl: process.env.LLM_BASE_URL ?? "",
   /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */

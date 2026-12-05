@@ -36,3 +36,8 @@ export const voiceStartRateLimit = createRateLimiter({
   windowMs: 60_000,
   max: 20,
 });
+
+export const settingsWriteRateLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+});

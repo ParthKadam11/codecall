@@ -7,7 +7,13 @@
 
 	@api path /api/* /health /ws/*
 	handle @api {
-		reverse_proxy server:8787
+		reverse_proxy server:8787 {
+			# WebSocket upgrade for /ws/session
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
 	}
 
 	handle {

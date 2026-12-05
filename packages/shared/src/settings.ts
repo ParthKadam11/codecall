@@ -52,6 +52,8 @@ export const SecretFieldViewSchema = z.object({
 });
 
 export const SettingsViewSchema = z.object({
+  /** When true, PUT /api/settings needs Authorization: Bearer <ADMIN_TOKEN>. */
+  writeProtected: z.boolean(),
   secrets: z.object({
     githubToken: SecretFieldViewSchema,
     groqApiKey: SecretFieldViewSchema,

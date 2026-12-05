@@ -20,12 +20,25 @@ async function main() {
     app.log.info(`Warmed ${warmed} repo cache entr${warmed === 1 ? "y" : "ies"} from disk`);
   }
 
-  await app.register(cors, { origin: true });
+  const corsOrigin = env.corsOrigin.trim();
+  await app.register(cors, {
+    origin: corsOrigin
+      ? corsOrigin === "*"
+        ? true
+        : corsOrigin.split(",").map((s) => s.trim()).filter(Boolean)
+      : true,
+  });
   await app.register(websocket);
   await app.register(healthRoutes);
   await app.register(repoRoutes);
   await app.register(settingsRoutes);
   await app.register(sessionRoutes);
+
+  if (env.nodeEnv === "production" && !env.adminToken) {
+    app.log.warn(
+      "ADMIN_TOKEN is unset in production — PUT /api/settings is locked until you set one",
+    );
+  }
 
   await app.listen({ port: env.port, host: env.host });
   app.log.info(`CodeCall server on http://${env.host}:${env.port}`);

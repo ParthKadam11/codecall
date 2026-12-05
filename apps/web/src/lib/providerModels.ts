@@ -34,10 +34,10 @@ export const TTS_PROVIDER_OPTIONS: SelectOption[] = [
 ];
 
 const GROQ_LLM_MODELS: SelectOption[] = [
-  { value: "qwen/qwen3.8-27b", label: "Qwen3.8 27B" },
-  { value: "llama-3.3-70b-versatile", label: "Llama 3.3 70B" },
   { value: "llama-3.1-8b-instant", label: "Llama 3.1 8B Instant" },
+  { value: "llama-3.3-70b-versatile", label: "Llama 3.3 70B" },
   { value: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },
+  { value: "qwen/qwen3.8-27b", label: "Qwen3.8 27B (weak tools)" },
   { value: "mixtral-8x7b-32768", label: "Mixtral 8x7B" },
   { value: "gemma2-9b-it", label: "Gemma 2 9B" },
 ];

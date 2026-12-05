@@ -5,7 +5,7 @@ type Selection = {
   stt: string;
   tts: string;
   llm: string;
-  path: string;
+  path?: string;
 };
 
 type Props = {
@@ -97,18 +97,12 @@ export function ProviderPicker({
         onChange={(tts) => onChange({ tts })}
       />
       <SelectField
-        label="Model"
+        label="LLM"
         value={selection.llm}
         options={llmOpts}
         disabled={disabled}
         onChange={(llm) => onChange({ llm })}
       />
-      <span
-        className="inline-flex h-8 shrink-0 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold capitalize text-mute"
-        title="Active provider path"
-      >
-        {selection.path}
-      </span>
     </div>
   );
 }

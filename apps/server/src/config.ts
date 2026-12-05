@@ -37,7 +37,9 @@ export const env = {
     process.env.SARVAM_TTS_SPEAKER ?? "simran_en_customer",
   sarvamLanguageCode: process.env.SARVAM_LANGUAGE_CODE ?? "en-IN",
   llmProvider: (process.env.LLM_PROVIDER ?? "groq").toLowerCase(),
-  llmModel: process.env.LLM_MODEL ?? "qwen/qwen3.8-27b",
+  // llama-3.1-8b-instant: fast + reliable OpenAI tool calls on Groq.
+  // Avoid qwen defaults — they often emit <tool_call> XML and Groq returns tool_use_failed.
+  llmModel: process.env.LLM_MODEL ?? "llama-3.1-8b-instant",
   /** OpenAI-compatible base, e.g. http://127.0.0.1:11434/v1 or https://openrouter.ai/api/v1 */
   llmBaseUrl: process.env.LLM_BASE_URL ?? "",
   /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */

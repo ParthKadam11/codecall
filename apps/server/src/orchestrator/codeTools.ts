@@ -1,17 +1,25 @@
+/**
+ * OpenAI-style function tools for repo lookup.
+ * Keep schemas strict and descriptions explicit — Groq rejects malformed tool calls
+ * with tool_use_failed (e.g. search without `query`).
+ */
 export const CODE_TOOL_DEFINITIONS = [
   {
     type: "function",
     function: {
       name: "list_files",
-      description: "List indexed file paths, optionally under a directory prefix.",
+      description:
+        "List indexed file paths in the repo. Optionally pass a directory prefix.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Optional directory prefix, e.g. source/",
+            description:
+              "Optional directory prefix such as src/ or apps/server/. Use empty string for the repo root.",
           },
         },
+        additionalProperties: false,
       },
     },
   },
@@ -19,13 +27,19 @@ export const CODE_TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "search",
-      description: "Search file contents for a string; returns path, line, snippet.",
+      description:
+        "Search file contents for a literal string. Always include a non-empty query string (symbol, function name, or phrase).",
       parameters: {
         type: "object",
         properties: {
-          query: { type: "string" },
+          query: {
+            type: "string",
+            description:
+              "Required search text, e.g. runTextTurn or ProviderPicker.",
+          },
         },
         required: ["query"],
+        additionalProperties: false,
       },
     },
   },
@@ -33,15 +47,26 @@ export const CODE_TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "read_file",
-      description: "Read a line range from an indexed file (max 200 lines).",
+      description:
+        "Read a line range from one indexed file (max 200 lines). Always include path.",
       parameters: {
         type: "object",
         properties: {
-          path: { type: "string" },
-          startLine: { type: "integer" },
-          endLine: { type: "integer" },
+          path: {
+            type: "string",
+            description: "Repo-relative file path, e.g. apps/server/src/index.ts",
+          },
+          startLine: {
+            type: "integer",
+            description: "1-based start line (default 1)",
+          },
+          endLine: {
+            type: "integer",
+            description: "1-based end line inclusive",
+          },
         },
         required: ["path"],
+        additionalProperties: false,
       },
     },
   },
@@ -50,13 +75,17 @@ export const CODE_TOOL_DEFINITIONS = [
     function: {
       name: "find_definition",
       description:
-        "Find likely definition lines for a symbol name via search heuristics.",
+        "Find likely definition lines for a symbol. Always include the symbol name.",
       parameters: {
         type: "object",
         properties: {
-          symbol: { type: "string" },
+          symbol: {
+            type: "string",
+            description: "Required symbol name, e.g. resolveProviders",
+          },
         },
         required: ["symbol"],
+        additionalProperties: false,
       },
     },
   },

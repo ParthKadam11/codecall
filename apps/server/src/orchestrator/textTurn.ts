@@ -24,7 +24,17 @@ const SYSTEM_PROMPT = `You are CodeCall, a voice-friendly coding assistant for o
 Answer in at most 1-2 short spoken sentences.
 Never use markdown, code fences, bullet lists, or dashes (including em dashes). Prefer plain words and commas.
 Use tools to look up real files and lines. Never invent paths. If you cannot find something, say so clearly.
-When you cite code, prefer tools first, then answer briefly.`;
+When you cite code, prefer tools first, then answer briefly.
+When calling tools, always include every required argument (search needs query, read_file needs path, find_definition needs symbol).`;
+
+function isToolSchemaError(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes("tool_use_failed") ||
+    m.includes("tool call validation failed") ||
+    m.includes("failed_generation")
+  );
+}
 
 type TurnPath = "hosted" | "byok" | "local" | "fallback" | "text";
 
@@ -278,8 +288,63 @@ export async function runTextTurn(opts: {
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       if (tLlmFirstMs == null) tLlmFirstMs = Date.now() - t0;
-      const result = await opts.llm.chat(messages, tools, opts.signal);
+      let result;
+      try {
+        result = await opts.llm.chat(messages, tools, opts.signal);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        // Groq (esp. Qwen) sometimes emits invalid tool JSON / <tool_call> XML.
+        // Fall back to a no-tools answer so voice/text turns still complete.
+        if (tools.length > 0 && isToolSchemaError(message)) {
+          opts.emit({
+            type: "error",
+            code: "tool_schema",
+            message:
+              "Model tool call was invalid; answering without tools this turn.",
+            recoverable: true,
+          });
+          result = await opts.llm.chat(messages, [], opts.signal);
+          estimatedCostUsd += 0.002;
+          const reply = sanitizeSpokenReply(
+            result.content.trim() ||
+              "I could not look that up cleanly. Try asking again more specifically.",
+          );
+          return deliverReply({
+            reply,
+            turnId,
+            t0,
+            tLlmFirstMs,
+            tToolMs,
+            estimatedCostUsd,
+            path: pathForLlm(opts.llm, Boolean(opts.speak)),
+            speak: opts.speak,
+            emit: opts.emit,
+            signal: opts.signal,
+          });
+        }
+        throw err;
+      }
       estimatedCostUsd += 0.002;
+
+      // Drop incomplete tool calls so we never execute empty search/query.
+      result = {
+        ...result,
+        toolCalls: result.toolCalls.filter((call) => {
+          if (call.name === "search") {
+            return typeof call.arguments.query === "string" &&
+              call.arguments.query.trim() !== "";
+          }
+          if (call.name === "find_definition") {
+            return typeof call.arguments.symbol === "string" &&
+              call.arguments.symbol.trim() !== "";
+          }
+          if (call.name === "read_file") {
+            return typeof call.arguments.path === "string" &&
+              call.arguments.path.trim() !== "";
+          }
+          return true;
+        }),
+      };
 
       if (!result.toolCalls.length) {
         const reply = sanitizeSpokenReply(

@@ -138,6 +138,8 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     if (tools.length > 0) {
       body.tools = tools;
       body.tool_choice = "auto";
+      // Prefer one well-formed call; reduces Groq tool_use_failed from partial args.
+      body.parallel_tool_calls = false;
     }
 
     const res = await fetch(`${this.baseUrl}/chat/completions`, {

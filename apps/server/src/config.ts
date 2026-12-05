@@ -32,24 +32,35 @@ export const env = {
   llmBaseUrl: process.env.LLM_BASE_URL ?? "",
   /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */
   llmApiKey: process.env.LLM_API_KEY ?? "",
-  /** auto | deepgram | whisper_http | stub */
+  /** auto | deepgram | openai | whisper_http | stub */
   sttProvider: (process.env.STT_PROVIDER ?? "auto").toLowerCase(),
-  /** auto | cartesia | piper_http | stub */
+  /** auto | cartesia | openai | piper_http | stub */
   ttsProvider: (process.env.TTS_PROVIDER ?? "auto").toLowerCase(),
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
   cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",
   cartesiaModel: process.env.CARTESIA_MODEL ?? "sonic-latest",
+  openaiTtsModel: process.env.OPENAI_TTS_MODEL ?? "tts-1",
+  openaiTtsVoice: process.env.OPENAI_TTS_VOICE ?? "alloy",
+  /** Optional override for OpenAI audio APIs (defaults to api.openai.com/v1) */
+  openaiBaseUrl: process.env.OPENAI_BASE_URL ?? "",
   whisperUrl: process.env.WHISPER_URL ?? "",
   piperUrl: process.env.PIPER_URL ?? "",
 };
 
+export function openaiVoiceKey(): string {
+  return env.llmApiKey || env.openaiApiKey;
+}
+
 export function voiceProvidersConfigured(): {
   hosted: boolean;
   fallback: boolean;
+  byokVoice: boolean;
 } {
+  const byokKey = Boolean(openaiVoiceKey());
   return {
     hosted: Boolean(env.deepgramApiKey && env.cartesiaApiKey),
     fallback: Boolean(env.whisperUrl && env.piperUrl),
+    byokVoice: byokKey,
   };
 }

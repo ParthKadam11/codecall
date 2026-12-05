@@ -134,7 +134,7 @@ The **800 ms p50** SLA applies only to measured hosted Deepgram→Cartesia unles
 |---|---|---|
 | **P0** | OpenAI-compatible `LlmProvider` (`baseURL` + `apiKey` + `model`) | One adapter covers Groq-compatible, OpenRouter, Ollama, LM Studio, Together via env |
 | **P1** | Provider picker (env profiles first; session UI next) | ✅ `STT_PROVIDER` / `TTS_PROVIDER` / `LLM_PROVIDER`; session `set_providers` + UI; `/health` + `/api/providers` catalog |
-| **P2** | Voice BYOK pack (e.g. OpenAI STT + OpenAI TTS; keep Piper) | Voice works without Deepgram and/or without Cartesia |
+| **P2** | Voice BYOK pack (e.g. OpenAI STT + OpenAI TTS; keep Piper) | ✅ OpenAI Whisper STT + OpenAI TTS via `OPENAI_API_KEY`; mix with Deepgram/Cartesia/Piper |
 | **P3** | Sarvam adapters (LLM first; STT/TTS if APIs fit) | India-friendly BYOK via same router pattern |
 | **P4** | Local pack: Ollama + Whisper + Piper on the user machine | Documented offline/cheap path via `LLM_BASE_URL` / `WHISPER_URL` / `PIPER_URL` |
 | **P5** | Optional browser lite (Web Speech / WebLLM) | Zero-key demo; clearly non-SLA |
@@ -239,7 +239,7 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 
 - [x] OpenAI-compatible LLM via `LLM_BASE_URL` (Ollama / OpenRouter / etc.)  
 - [x] Ops/user can pick STT + TTS + LLM source (hosted / BYOK / local) without code edits beyond env/UI  
-- [ ] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
+- [x] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
 - [ ] Sarvam (or equivalent regional) BYOK for at least LLM  
 - [ ] Documented local sidecar path (Ollama + Whisper + Piper)  
 

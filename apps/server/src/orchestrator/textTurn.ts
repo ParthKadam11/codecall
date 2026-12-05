@@ -30,11 +30,7 @@ type TurnPath = "hosted" | "byok" | "local" | "fallback" | "text";
 
 function pathForLlm(llm: LlmProvider, speaking: boolean): TurnPath {
   if (!speaking) return "text";
-  if (llm.name === "openai_compatible") {
-    // Local vs remote BYOK is refined by the router for /health; turns tag byok.
-    return "byok";
-  }
-  if (llm.name === "openai") return "byok";
+  if (llm.name === "openai_compatible" || llm.name === "openai") return "byok";
   if (llm.name === "groq") return "hosted";
   return "hosted";
 }

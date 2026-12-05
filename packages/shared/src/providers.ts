@@ -8,8 +8,16 @@ export type VoicePath = "hosted" | "byok" | "local" | "fallback" | "stub";
 export type ProviderKind = "stt" | "tts" | "llm";
 
 /** Stable ids used in env, /health, and set_providers. */
-export type SttProviderId = "deepgram" | "whisper-http" | "stub-stt";
-export type TtsProviderId = "cartesia" | "piper-http" | "stub-tts";
+export type SttProviderId =
+  | "deepgram"
+  | "openai"
+  | "whisper-http"
+  | "stub-stt";
+export type TtsProviderId =
+  | "cartesia"
+  | "openai"
+  | "piper-http"
+  | "stub-tts";
 export type LlmProviderId =
   | "groq"
   | "openai_compatible"

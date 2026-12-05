@@ -3,15 +3,19 @@ import type {
   ProviderSelection,
   VoicePath,
 } from "@codecall/shared";
-import { env, voiceProvidersConfigured } from "../config.js";
+import { env, openaiVoiceKey, voiceProvidersConfigured } from "../config.js";
 import { CartesiaTtsProvider } from "./cartesia.js";
 import { DeepgramSttProvider } from "./deepgram.js";
 import { GroqLlmProvider } from "./groq.js";
 import { OpenAiCompatibleLlmProvider } from "./openaiCompatible.js";
+import { OpenAiTtsProvider } from "./openaiTts.js";
 import { PiperTtsProvider } from "./piper.js";
 import { StubLlmProvider, StubSttProvider, StubTtsProvider } from "./stub.js";
 import type { LlmProvider, SttProvider, TtsProvider } from "./types.js";
-import { WhisperSttProvider } from "./whisper.js";
+import {
+  WhisperSttProvider,
+  createOpenAiSttProvider,
+} from "./whisper.js";
 
 export type ProviderBundle = ProviderSelection & {
   sttProvider: SttProvider;
@@ -61,6 +65,15 @@ function makeWhisper(): SttProvider | null {
   return env.whisperUrl ? new WhisperSttProvider(env.whisperUrl) : null;
 }
 
+function makeOpenAiStt(): SttProvider | null {
+  const key = openaiVoiceKey();
+  if (!key) return null;
+  return createOpenAiSttProvider(
+    key,
+    env.openaiBaseUrl || "https://api.openai.com/v1",
+  );
+}
+
 function makeCartesia(): TtsProvider | null {
   return env.cartesiaApiKey
     ? new CartesiaTtsProvider(
@@ -69,6 +82,16 @@ function makeCartesia(): TtsProvider | null {
         env.cartesiaModel,
       )
     : null;
+}
+
+function makeOpenAiTts(): TtsProvider | null {
+  const key = openaiVoiceKey();
+  if (!key) return null;
+  return new OpenAiTtsProvider(key, {
+    baseUrl: env.openaiBaseUrl || undefined,
+    model: env.openaiTtsModel,
+    voice: env.openaiTtsVoice,
+  });
 }
 
 function makePiper(): TtsProvider | null {
@@ -103,6 +126,13 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "hosted",
     },
     {
+      id: "openai",
+      kind: "stt",
+      label: "OpenAI Whisper",
+      available: Boolean(openaiVoiceKey()),
+      pathHint: "byok",
+    },
+    {
       id: "whisper-http",
       kind: "stt",
       label: "Whisper (HTTP)",
@@ -122,6 +152,13 @@ export function listProviderCatalog(): ProviderOption[] {
       label: "Cartesia",
       available: Boolean(env.cartesiaApiKey),
       pathHint: "hosted",
+    },
+    {
+      id: "openai",
+      kind: "tts",
+      label: "OpenAI TTS",
+      available: Boolean(openaiVoiceKey()),
+      pathHint: "byok",
     },
     {
       id: "piper-http",
@@ -206,6 +243,9 @@ export function resolveStt(preferredId?: string): SttProvider {
   if (id === "deepgram") {
     return makeDeepgram() ?? new StubSttProvider();
   }
+  if (id === "openai" || id === "openai-stt") {
+    return makeOpenAiStt() ?? new StubSttProvider();
+  }
   if (id === "whisper-http" || id === "whisper") {
     return makeWhisper() ?? new StubSttProvider();
   }
@@ -213,8 +253,13 @@ export function resolveStt(preferredId?: string): SttProvider {
     return new StubSttProvider();
   }
 
-  // auto — hosted first, then cold fallback
-  return makeDeepgram() ?? makeWhisper() ?? new StubSttProvider();
+  // auto — hosted → BYOK OpenAI → cold Whisper
+  return (
+    makeDeepgram() ??
+    makeOpenAiStt() ??
+    makeWhisper() ??
+    new StubSttProvider()
+  );
 }
 
 export function resolveTts(preferredId?: string): TtsProvider {
@@ -224,6 +269,9 @@ export function resolveTts(preferredId?: string): TtsProvider {
   if (id === "cartesia") {
     return makeCartesia() ?? new StubTtsProvider();
   }
+  if (id === "openai" || id === "openai-tts") {
+    return makeOpenAiTts() ?? new StubTtsProvider();
+  }
   if (id === "piper-http" || id === "piper") {
     return makePiper() ?? new StubTtsProvider();
   }
@@ -231,7 +279,12 @@ export function resolveTts(preferredId?: string): TtsProvider {
     return new StubTtsProvider();
   }
 
-  return makeCartesia() ?? makePiper() ?? new StubTtsProvider();
+  return (
+    makeCartesia() ??
+    makeOpenAiTts() ??
+    makePiper() ??
+    new StubTtsProvider()
+  );
 }
 
 function classifyPath(
@@ -243,14 +296,19 @@ function classifyPath(
     llm.name === "openai_compatible" &&
     Boolean(env.llmBaseUrl) &&
     isLocalBaseUrl(env.llmBaseUrl);
+  const voiceByok = stt.name === "openai" || tts.name === "openai";
   const llmByok =
     llm.name === "openai_compatible" || llm.name === "openai";
 
   if (stt.name === "deepgram" && tts.name === "cartesia") {
     if (llmLocal) return "local";
     if (llmByok) return "byok";
-    if (llm.name === "groq") return "hosted";
     return "hosted";
+  }
+
+  if (voiceByok) {
+    if (llmLocal) return "local";
+    return "byok";
   }
 
   if (stt.name === "whisper-http" || tts.name === "piper-http") {

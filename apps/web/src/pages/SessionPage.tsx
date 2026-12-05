@@ -291,6 +291,10 @@ export function SessionPage() {
           if (
             code === "stt_stub" ||
             code === "tts_stub" ||
+            code === "stt_byok" ||
+            code === "tts_byok" ||
+            code === "stt_fallback" ||
+            code === "tts_fallback" ||
             code === "voice_unavailable" ||
             code === "llm_budget"
           ) {

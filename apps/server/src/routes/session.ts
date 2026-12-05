@@ -299,7 +299,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "stt_stub",
                   message:
-                    "No STT configured. Set DEEPGRAM_API_KEY (hosted) or WHISPER_URL (cold fallback).",
+                    "No STT configured. Set DEEPGRAM_API_KEY, OPENAI_API_KEY (BYOK), or WHISPER_URL.",
+                  recoverable: true,
+                });
+              } else if (stt.name === "openai") {
+                send(socket, {
+                  type: "error",
+                  code: "stt_byok",
+                  message:
+                    "Using OpenAI Whisper BYOK (utterance STT; not held to the ~800 ms hosted SLA).",
                   recoverable: true,
                 });
               } else if (stt.name === "whisper-http") {
@@ -316,7 +324,15 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "tts_stub",
                   message:
-                    "No TTS configured. Set CARTESIA_API_KEY (hosted) or PIPER_URL (cold fallback).",
+                    "No TTS configured. Set CARTESIA_API_KEY, OPENAI_API_KEY (BYOK), or PIPER_URL.",
+                  recoverable: true,
+                });
+              } else if (tts.name === "openai") {
+                send(socket, {
+                  type: "error",
+                  code: "tts_byok",
+                  message:
+                    "Using OpenAI TTS BYOK (not held to the ~800 ms hosted SLA).",
                   recoverable: true,
                 });
               } else if (tts.name === "piper-http") {

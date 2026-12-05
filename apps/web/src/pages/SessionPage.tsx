@@ -767,7 +767,9 @@ export function SessionPage() {
             }}
             placeholder="https://github.com/owner/repo"
             aria-label="GitHub repository URL"
-            className="h-9 min-h-0 flex-1 rounded-full px-3 text-[13px]"
+            autoComplete="off"
+            spellCheck={false}
+            className="h-9 min-h-0 flex-1 rounded-full px-3.5 text-[13px]"
           />
           <Button
             variant="solid"
@@ -795,7 +797,7 @@ export function SessionPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className={cn(
-              "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+              "inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold tracking-[-0.01em]",
               wsStatus === "open" ? "bg-live/15 text-live" : "bg-fill text-mute",
             )}
           >
@@ -803,14 +805,14 @@ export function SessionPage() {
           </span>
           {repo ? (
             <>
-              <span className="inline-flex items-center rounded-full bg-fill px-2 py-0.5 text-[11px] font-semibold text-ink">
+              <span className="inline-flex h-6 max-w-[14rem] items-center truncate rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-ink">
                 {repo.repoId}
               </span>
-              <span className="inline-flex items-center rounded-full bg-fill px-2 py-0.5 text-[11px] font-semibold text-mute">
+              <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-mute">
                 {repo.cacheHit ? "Cached" : "Fresh"}
               </span>
               {repo.fileCount != null ? (
-                <span className="inline-flex items-center rounded-full bg-fill px-2 py-0.5 text-[11px] font-semibold text-mute">
+                <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tabular-nums tracking-[-0.01em] text-mute">
                   {repo.fileCount} files
                 </span>
               ) : null}
@@ -850,7 +852,7 @@ export function SessionPage() {
       </motion.section>
 
       <motion.section
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-elevated"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-rule/40 bg-elevated"
         aria-label="Chat"
         initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -888,10 +890,11 @@ export function SessionPage() {
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-fog",
-                    "cursor-pointer outline-none transition-transform active:scale-[0.98]",
+                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
+                    "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
+                    "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
-                    "focus-visible:ring-2 focus-visible:ring-ink/20",
+                    "focus-visible:ring-2 focus-visible:ring-ink/25",
                   )}
                   aria-label="Start voice"
                 >
@@ -908,10 +911,11 @@ export function SessionPage() {
                   onClick={startBrowserLite}
                   title="Zero-key Web Speech demo — not the hosted SLA path"
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold text-ink",
-                    "cursor-pointer outline-none transition-colors hover:bg-accent-soft active:scale-[0.98]",
+                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                    "cursor-pointer outline-none transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98]",
+                    "hover:bg-accent-soft",
                     "disabled:pointer-events-none disabled:opacity-40",
-                    "focus-visible:ring-2 focus-visible:ring-ink/20",
+                    "focus-visible:ring-2 focus-visible:ring-ink/25",
                   )}
                   aria-label="Start browser lite voice demo"
                 >
@@ -923,9 +927,10 @@ export function SessionPage() {
                 type="button"
                 onClick={pauseVoice}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold text-ink",
-                  "cursor-pointer outline-none transition-colors hover:bg-accent-soft active:scale-[0.98]",
-                  "focus-visible:ring-2 focus-visible:ring-ink/20",
+                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                  "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
+                  "hover:bg-accent-soft",
+                  "focus-visible:ring-2 focus-visible:ring-ink/25",
                 )}
                 aria-label="Pause voice"
               >
@@ -938,7 +943,8 @@ export function SessionPage() {
               type="button"
               className={cn(
                 "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-mute",
-                "hover:bg-fill hover:text-ink",
+                "transition-colors duration-150 hover:bg-fill hover:text-ink",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
                 historyOpen && "bg-fill text-ink",
               )}
               aria-pressed={historyOpen}
@@ -1005,7 +1011,7 @@ export function SessionPage() {
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
           >
             {transcript.length === 0 && !partial ? (
-              <p className="py-10 text-center text-[13px] text-mute">
+              <p className="px-4 py-12 text-center text-[13px] leading-relaxed text-mute">
                 Start voice or type a question about the repo.
               </p>
             ) : null}
@@ -1083,9 +1089,11 @@ export function SessionPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") sendText();
               }}
-              placeholder="Message the repo"
+              placeholder="Message the repo…"
               aria-label="Text message"
-              className="h-9 min-h-0 rounded-full px-3 text-[13px]"
+              autoComplete="off"
+              spellCheck={false}
+              className="h-9 min-h-0 rounded-full px-3.5 text-[13px]"
             />
             <Button
               variant="solid"

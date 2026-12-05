@@ -1,5 +1,5 @@
 import type { ProviderOption } from "@codecall/shared";
-import { cn } from "../lib/cn";
+import { Select } from "./ui/select";
 
 type Selection = {
   stt: string;
@@ -34,30 +34,32 @@ function SelectField({
     (o) => o.id.toLowerCase().replace(/_/g, "-") === normalized,
   );
   const selectValue = match?.id ?? options[0]?.id ?? value;
+  const empty = options.length === 0;
 
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-mute">
+    <label className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="text-[11px] font-semibold tracking-[-0.01em] text-mute">
         {label}
       </span>
-      <select
+      <Select
+        size="sm"
         value={selectValue}
-        disabled={disabled || options.length === 0}
+        disabled={disabled || empty}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-8 w-full min-w-0 cursor-pointer truncate rounded-full border border-rule/60 bg-fog px-2.5 text-[12px] font-semibold text-ink outline-none",
-          "hover:border-rule focus-visible:ring-2 focus-visible:ring-ink/20",
-          "disabled:cursor-not-allowed disabled:opacity-50",
-        )}
         aria-label={label}
+        className="bg-fog"
       >
-        {options.map((o) => (
-          <option key={o.id} value={o.id} disabled={!o.available}>
-            {o.label}
-            {!o.available ? " (off)" : ""}
-          </option>
-        ))}
-      </select>
+        {empty ? (
+          <option value="">None available</option>
+        ) : (
+          options.map((o) => (
+            <option key={o.id} value={o.id} disabled={!o.available}>
+              {o.label}
+              {!o.available ? " (off)" : ""}
+            </option>
+          ))
+        )}
+      </Select>
     </label>
   );
 }
@@ -81,7 +83,7 @@ export function ProviderPicker({
   const llmOpts = forKind("llm");
 
   return (
-    <div className="flex flex-col gap-2 rounded-[16px] border border-rule/40 bg-elevated/60 px-3 py-2.5 sm:flex-row sm:items-end">
+    <div className="flex flex-col gap-2.5 rounded-[18px] border border-rule/50 bg-elevated/70 px-3 py-3 sm:flex-row sm:items-end sm:gap-3">
       <SelectField
         label="Listen"
         value={selection.stt}
@@ -97,7 +99,7 @@ export function ProviderPicker({
         onChange={(tts) => onChange({ tts })}
       />
       <SelectField
-        label="LLM"
+        label="Model"
         value={selection.llm}
         options={llmOpts}
         disabled={disabled}

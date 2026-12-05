@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSettings, saveSettings } from "../lib/api";
-import { cn } from "../lib/cn";
 import {
   CARTESIA_MODELS,
   defaultLlmModel,
@@ -29,6 +28,7 @@ import {
 } from "../lib/providerModels";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Select } from "./ui/select";
 
 type Props = {
   open: boolean;
@@ -53,8 +53,8 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <label htmlFor={id} className="flex flex-col gap-1">
-      <span className="text-[12px] font-semibold text-ink">
+    <label htmlFor={id} className="flex flex-col gap-1.5">
+      <span className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
         {label}
         {required ? (
           <span className="ml-0.5 text-danger" aria-hidden>
@@ -64,7 +64,9 @@ function Field({
       </span>
       {children}
       {hint ? (
-        <span className="text-[11px] font-medium text-mute">{hint}</span>
+        <span className="text-[11px] font-medium leading-snug text-mute">
+          {hint}
+        </span>
       ) : null}
     </label>
   );
@@ -88,15 +90,12 @@ function SelectInput({
   emptyLabel?: string;
 }) {
   return (
-    <select
+    <Select
       id={id}
+      size="md"
       value={value}
       required={required}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        "h-10 w-full cursor-pointer rounded-2xl border border-rule bg-elevated px-3 text-[14px] font-medium text-ink outline-none",
-        "focus:border-ink focus:shadow-[0_0_0_3px_var(--accent-soft)]",
-      )}
     >
       {allowEmpty ? <option value="">{emptyLabel}</option> : null}
       {options.map((o) => (
@@ -104,7 +103,7 @@ function SelectInput({
           {o.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -447,7 +446,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           {meta?.set ? (
             <button
               type="button"
-              className="h-10 shrink-0 cursor-pointer rounded-full bg-fill px-3 text-[11px] font-semibold text-mute hover:text-ink"
+                                className="h-10 shrink-0 cursor-pointer rounded-full bg-fill px-3 text-[11px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
               onClick={() => setSecrets((s) => ({ ...s, [key]: "" }))}
             >
               Clear
@@ -470,22 +469,24 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-fog shadow-[0_24px_80px_rgba(0,0,0,0.28)]"
+        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-rule/40 bg-fog shadow-[0_24px_80px_rgba(0,0,0,0.28)]"
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-rule/50 px-5 py-4">
-          <h2
-            id={titleId}
-            className="font-display text-[18px] font-semibold tracking-[-0.03em] text-ink"
-          >
-            Settings
-          </h2>
-          <p className="hidden text-[12px] font-medium text-mute sm:block">
-            <span className="text-danger">*</span> required · keys stay on the
-            server
-          </p>
+          <div className="min-w-0 flex-1">
+            <h2
+              id={titleId}
+              className="font-display text-[18px] font-semibold tracking-[-0.03em] text-ink"
+            >
+              Settings
+            </h2>
+            <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
+              <span className="text-danger">*</span> required · keys stay on the
+              server
+            </p>
+          </div>
           <button
             type="button"
-            className="ml-auto inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-mute hover:bg-fill hover:text-ink"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
             aria-label="Close settings"
             onClick={onClose}
           >

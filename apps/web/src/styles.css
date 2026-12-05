@@ -85,8 +85,15 @@
   }
 
   button,
-  input {
+  input,
+  select,
+  textarea {
     @apply font-sans;
+  }
+
+  select option {
+    background-color: var(--elevated);
+    color: var(--ink);
   }
 }
 

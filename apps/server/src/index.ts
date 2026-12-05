@@ -2,6 +2,7 @@ import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import { env } from "./config.js";
+import { hydrateRepoCacheFromDisk } from "./repo/cache.js";
 import { healthRoutes } from "./routes/health.js";
 import { repoRoutes } from "./routes/repos.js";
 import { sessionRoutes } from "./routes/session.js";
@@ -10,6 +11,11 @@ async function main() {
   const app = Fastify({
     logger: { level: env.logLevel },
   });
+
+  const warmed = await hydrateRepoCacheFromDisk();
+  if (warmed > 0) {
+    app.log.info(`Warmed ${warmed} repo cache entr${warmed === 1 ? "y" : "ies"} from disk`);
+  }
 
   await app.register(cors, { origin: true });
   await app.register(websocket);

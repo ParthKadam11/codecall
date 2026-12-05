@@ -183,7 +183,8 @@ export function listProviderCatalog(): ProviderOption[] {
       id: "stub-stt",
       kind: "stt",
       label: "Stub STT",
-      available: true,
+      available:
+        !env.deepgramApiKey && !openaiVoiceKey() && !env.sarvamApiKey && !env.whisperUrl,
       pathHint: "stub",
     },
     {
@@ -218,7 +219,8 @@ export function listProviderCatalog(): ProviderOption[] {
       id: "stub-tts",
       kind: "tts",
       label: "Stub TTS",
-      available: true,
+      available:
+        !env.cartesiaApiKey && !openaiVoiceKey() && !env.sarvamApiKey && !env.piperUrl,
       pathHint: "stub",
     },
     {
@@ -257,7 +259,12 @@ export function listProviderCatalog(): ProviderOption[] {
       id: "stub-llm",
       kind: "llm",
       label: "Stub LLM",
-      available: true,
+      available:
+        !env.groqApiKey &&
+        !env.llmBaseUrl &&
+        !env.llmApiKey &&
+        !env.openaiApiKey &&
+        !env.sarvamApiKey,
       pathHint: "stub",
     },
   ];
@@ -370,6 +377,8 @@ function classifyPath(
     llm.name === "openai_compatible" ||
     llm.name === "openai" ||
     llm.name === "sarvam";
+
+  if (llm.name === "stub-llm") return "stub";
 
   if (stt.name === "deepgram" && tts.name === "cartesia") {
     if (llmLocal) return "local";

@@ -226,6 +226,21 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
               });
               return undefined;
             }
+            if (opt.id.startsWith("stub")) {
+              const hasReal = catalog.some(
+                (o) =>
+                  o.kind === kind && o.available && !o.id.startsWith("stub"),
+              );
+              if (hasReal) {
+                send(socket, {
+                  type: "error",
+                  code: "provider_unavailable",
+                  message: `Refuse stub ${kind} while a real provider is configured`,
+                  recoverable: true,
+                });
+                return undefined;
+              }
+            }
             return opt.id;
           };
 

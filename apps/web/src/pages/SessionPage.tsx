@@ -386,25 +386,37 @@ export function SessionPage() {
               path: ev.path,
             });
             // Re-apply last local choice once after connect (keys stay server-side).
+            // Never restore stubs or providers the server marks unavailable.
             if (!providersAppliedRef.current) {
               providersAppliedRef.current = true;
               const stored = readStoredProviders();
-              if (
-                stored &&
-                (stored.stt !== ev.stt ||
-                  stored.tts !== ev.tts ||
-                  stored.llm !== ev.llm)
-              ) {
-                try {
-                  client.send({
-                    type: "set_providers",
-                    ...(stored.stt ? { stt: stored.stt } : {}),
-                    ...(stored.tts ? { tts: stored.tts } : {}),
-                    ...(stored.llm ? { llm: stored.llm } : {}),
-                  });
-                } catch {
-                  /* socket race */
-                }
+              if (!stored) return;
+              const canUse = (kind: "stt" | "tts" | "llm", id?: string) => {
+                if (!id || id.startsWith("stub")) return false;
+                return ev.available.some(
+                  (o) =>
+                    o.kind === kind &&
+                    o.available &&
+                    o.id.toLowerCase().replace(/_/g, "-") ===
+                      id.toLowerCase().replace(/_/g, "-"),
+                );
+              };
+              const patch = {
+                ...(canUse("stt", stored.stt) && stored.stt !== ev.stt
+                  ? { stt: stored.stt }
+                  : {}),
+                ...(canUse("tts", stored.tts) && stored.tts !== ev.tts
+                  ? { tts: stored.tts }
+                  : {}),
+                ...(canUse("llm", stored.llm) && stored.llm !== ev.llm
+                  ? { llm: stored.llm }
+                  : {}),
+              };
+              if (Object.keys(patch).length === 0) return;
+              try {
+                client.send({ type: "set_providers", ...patch });
+              } catch {
+                /* socket race */
               }
             }
           },

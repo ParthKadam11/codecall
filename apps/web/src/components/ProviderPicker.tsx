@@ -29,13 +29,19 @@ function SelectField({
   disabled?: boolean;
   onChange: (id: string) => void;
 }) {
+  const normalized = value.toLowerCase().replace(/_/g, "-");
+  const match = options.find(
+    (o) => o.id.toLowerCase().replace(/_/g, "-") === normalized,
+  );
+  const selectValue = match?.id ?? options[0]?.id ?? value;
+
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-mute">
         {label}
       </span>
       <select
-        value={value}
+        value={selectValue}
         disabled={disabled || options.length === 0}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
@@ -63,9 +69,16 @@ export function ProviderPicker({
   sttLocked,
   onChange,
 }: Props) {
-  const sttOpts = available.filter((o) => o.kind === "stt");
-  const ttsOpts = available.filter((o) => o.kind === "tts");
-  const llmOpts = available.filter((o) => o.kind === "llm");
+  // Prefer real backends; hide stubs unless nothing else is configured.
+  const forKind = (kind: ProviderOption["kind"]) => {
+    const all = available.filter((o) => o.kind === kind);
+    const real = all.filter((o) => !o.id.startsWith("stub"));
+    const usable = real.filter((o) => o.available);
+    return usable.length ? usable : all.filter((o) => o.available);
+  };
+  const sttOpts = forKind("stt");
+  const ttsOpts = forKind("tts");
+  const llmOpts = forKind("llm");
 
   return (
     <div className="flex flex-col gap-2 rounded-[16px] border border-rule/40 bg-elevated/60 px-3 py-2.5 sm:flex-row sm:items-end">

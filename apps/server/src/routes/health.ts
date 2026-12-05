@@ -26,6 +26,7 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
         groqConfigured: Boolean(env.groqApiKey),
         openaiCompatibleConfigured: Boolean(env.llmBaseUrl),
         openaiConfigured: Boolean(env.openaiApiKey || env.llmApiKey),
+        sarvamConfigured: Boolean(env.sarvamApiKey),
         deepgramConfigured: Boolean(env.deepgramApiKey),
         cartesiaConfigured: Boolean(env.cartesiaApiKey),
         whisperConfigured: Boolean(env.whisperUrl),

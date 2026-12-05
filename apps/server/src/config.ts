@@ -26,6 +26,15 @@ export const env = {
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
+  sarvamApiKey: process.env.SARVAM_API_KEY ?? "",
+  sarvamBaseUrl: process.env.SARVAM_BASE_URL ?? "",
+  sarvamLlmModel:
+    process.env.SARVAM_LLM_MODEL ?? "sarvam-105b-conversations",
+  sarvamSttModel: process.env.SARVAM_STT_MODEL ?? "saaras:v4",
+  sarvamTtsModel: process.env.SARVAM_TTS_MODEL ?? "bulbul:v4-flash",
+  sarvamTtsSpeaker:
+    process.env.SARVAM_TTS_SPEAKER ?? "simran_en_customer",
+  sarvamLanguageCode: process.env.SARVAM_LANGUAGE_CODE ?? "en-IN",
   llmProvider: (process.env.LLM_PROVIDER ?? "groq").toLowerCase(),
   llmModel: process.env.LLM_MODEL ?? "qwen/qwen3.8-27b",
   /** OpenAI-compatible base, e.g. http://127.0.0.1:11434/v1 or https://openrouter.ai/api/v1 */
@@ -57,10 +66,9 @@ export function voiceProvidersConfigured(): {
   fallback: boolean;
   byokVoice: boolean;
 } {
-  const byokKey = Boolean(openaiVoiceKey());
   return {
     hosted: Boolean(env.deepgramApiKey && env.cartesiaApiKey),
     fallback: Boolean(env.whisperUrl && env.piperUrl),
-    byokVoice: byokKey,
+    byokVoice: Boolean(openaiVoiceKey() || env.sarvamApiKey),
   };
 }

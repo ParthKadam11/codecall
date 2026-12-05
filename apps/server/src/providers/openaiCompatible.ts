@@ -39,6 +39,10 @@ export type OpenAiCompatibleOpts = {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** Extra headers (e.g. Sarvam `api-subscription-key`). */
+  extraHeaders?: Record<string, string>;
+  /** When false, skip Authorization Bearer (vendor uses a custom key header only). */
+  bearerAuth?: boolean;
 };
 
 function normalizeBaseUrl(url: string): string {
@@ -96,19 +100,24 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly extraHeaders: Record<string, string>;
+  private readonly bearerAuth: boolean;
 
   constructor(opts: OpenAiCompatibleOpts) {
     this.name = opts.name ?? "openai_compatible";
     this.baseUrl = normalizeBaseUrl(opts.baseUrl);
     this.apiKey = opts.apiKey;
     this.model = opts.model;
+    this.extraHeaders = opts.extraHeaders ?? {};
+    this.bearerAuth = opts.bearerAuth !== false;
   }
 
   private headers(): Record<string, string> {
     const h: Record<string, string> = {
       "content-type": "application/json",
+      ...this.extraHeaders,
     };
-    if (this.apiKey) {
+    if (this.bearerAuth && this.apiKey) {
       h.authorization = `Bearer ${this.apiKey}`;
     }
     return h;

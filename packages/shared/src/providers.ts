@@ -11,17 +11,20 @@ export type ProviderKind = "stt" | "tts" | "llm";
 export type SttProviderId =
   | "deepgram"
   | "openai"
+  | "sarvam"
   | "whisper-http"
   | "stub-stt";
 export type TtsProviderId =
   | "cartesia"
   | "openai"
+  | "sarvam"
   | "piper-http"
   | "stub-tts";
 export type LlmProviderId =
   | "groq"
   | "openai_compatible"
   | "openai"
+  | "sarvam"
   | "stub-llm";
 
 export type ProviderOption = {

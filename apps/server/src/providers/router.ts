@@ -10,6 +10,11 @@ import { GroqLlmProvider } from "./groq.js";
 import { OpenAiCompatibleLlmProvider } from "./openaiCompatible.js";
 import { OpenAiTtsProvider } from "./openaiTts.js";
 import { PiperTtsProvider } from "./piper.js";
+import {
+  SarvamSttProvider,
+  SarvamTtsProvider,
+  createSarvamLlmProvider,
+} from "./sarvam.js";
 import { StubLlmProvider, StubSttProvider, StubTtsProvider } from "./stub.js";
 import type { LlmProvider, SttProvider, TtsProvider } from "./types.js";
 import {
@@ -114,6 +119,34 @@ function makeOpenAi(): LlmProvider | null {
   return resolveOpenAiCompatible("openai", "https://api.openai.com/v1");
 }
 
+function makeSarvamLlm(): LlmProvider | null {
+  if (!env.sarvamApiKey) return null;
+  return createSarvamLlmProvider({
+    apiKey: env.sarvamApiKey,
+    model: env.sarvamLlmModel || env.llmModel,
+    baseUrl: env.sarvamBaseUrl || undefined,
+  });
+}
+
+function makeSarvamStt(): SttProvider | null {
+  if (!env.sarvamApiKey) return null;
+  return new SarvamSttProvider(env.sarvamApiKey, {
+    baseUrl: env.sarvamBaseUrl || undefined,
+    model: env.sarvamSttModel,
+    languageCode: env.sarvamLanguageCode,
+  });
+}
+
+function makeSarvamTts(): TtsProvider | null {
+  if (!env.sarvamApiKey) return null;
+  return new SarvamTtsProvider(env.sarvamApiKey, {
+    baseUrl: env.sarvamBaseUrl || undefined,
+    model: env.sarvamTtsModel,
+    speaker: env.sarvamTtsSpeaker,
+    languageCode: env.sarvamLanguageCode,
+  });
+}
+
 /** Catalog of every provider this process can offer (configured or not). */
 export function listProviderCatalog(): ProviderOption[] {
   const llmLocal = Boolean(env.llmBaseUrl) && isLocalBaseUrl(env.llmBaseUrl);
@@ -130,6 +163,13 @@ export function listProviderCatalog(): ProviderOption[] {
       kind: "stt",
       label: "OpenAI Whisper",
       available: Boolean(openaiVoiceKey()),
+      pathHint: "byok",
+    },
+    {
+      id: "sarvam",
+      kind: "stt",
+      label: "Sarvam Saaras",
+      available: Boolean(env.sarvamApiKey),
       pathHint: "byok",
     },
     {
@@ -158,6 +198,13 @@ export function listProviderCatalog(): ProviderOption[] {
       kind: "tts",
       label: "OpenAI TTS",
       available: Boolean(openaiVoiceKey()),
+      pathHint: "byok",
+    },
+    {
+      id: "sarvam",
+      kind: "tts",
+      label: "Sarvam Bulbul",
+      available: Boolean(env.sarvamApiKey),
       pathHint: "byok",
     },
     {
@@ -200,6 +247,13 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "byok",
     },
     {
+      id: "sarvam",
+      kind: "llm",
+      label: "Sarvam",
+      available: Boolean(env.sarvamApiKey),
+      pathHint: "byok",
+    },
+    {
       id: "stub-llm",
       kind: "llm",
       label: "Stub LLM",
@@ -217,6 +271,9 @@ export function resolveLlm(preferredId?: string): LlmProvider {
   }
   if (id === "openai") {
     return makeOpenAi() ?? new StubLlmProvider();
+  }
+  if (id === "sarvam") {
+    return makeSarvamLlm() ?? new StubLlmProvider();
   }
   if (id === "stub-llm" || id === "stub") {
     return new StubLlmProvider();
@@ -246,6 +303,9 @@ export function resolveStt(preferredId?: string): SttProvider {
   if (id === "openai" || id === "openai-stt") {
     return makeOpenAiStt() ?? new StubSttProvider();
   }
+  if (id === "sarvam") {
+    return makeSarvamStt() ?? new StubSttProvider();
+  }
   if (id === "whisper-http" || id === "whisper") {
     return makeWhisper() ?? new StubSttProvider();
   }
@@ -253,10 +313,11 @@ export function resolveStt(preferredId?: string): SttProvider {
     return new StubSttProvider();
   }
 
-  // auto — hosted → BYOK OpenAI → cold Whisper
+  // auto — hosted → BYOK OpenAI → Sarvam → cold Whisper
   return (
     makeDeepgram() ??
     makeOpenAiStt() ??
+    makeSarvamStt() ??
     makeWhisper() ??
     new StubSttProvider()
   );
@@ -272,6 +333,9 @@ export function resolveTts(preferredId?: string): TtsProvider {
   if (id === "openai" || id === "openai-tts") {
     return makeOpenAiTts() ?? new StubTtsProvider();
   }
+  if (id === "sarvam") {
+    return makeSarvamTts() ?? new StubTtsProvider();
+  }
   if (id === "piper-http" || id === "piper") {
     return makePiper() ?? new StubTtsProvider();
   }
@@ -282,6 +346,7 @@ export function resolveTts(preferredId?: string): TtsProvider {
   return (
     makeCartesia() ??
     makeOpenAiTts() ??
+    makeSarvamTts() ??
     makePiper() ??
     new StubTtsProvider()
   );
@@ -296,9 +361,15 @@ function classifyPath(
     llm.name === "openai_compatible" &&
     Boolean(env.llmBaseUrl) &&
     isLocalBaseUrl(env.llmBaseUrl);
-  const voiceByok = stt.name === "openai" || tts.name === "openai";
+  const voiceByok =
+    stt.name === "openai" ||
+    tts.name === "openai" ||
+    stt.name === "sarvam" ||
+    tts.name === "sarvam";
   const llmByok =
-    llm.name === "openai_compatible" || llm.name === "openai";
+    llm.name === "openai_compatible" ||
+    llm.name === "openai" ||
+    llm.name === "sarvam";
 
   if (stt.name === "deepgram" && tts.name === "cartesia") {
     if (llmLocal) return "local";

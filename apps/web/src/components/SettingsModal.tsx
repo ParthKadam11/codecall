@@ -3,12 +3,29 @@ import { LoaderCircle, X } from "lucide-react";
 import {
   useEffect,
   useId,
+  useMemo,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
 import { fetchSettings, saveSettings } from "../lib/api";
 import { cn } from "../lib/cn";
+import {
+  CARTESIA_MODELS,
+  defaultLlmModel,
+  LLM_PROVIDER_OPTIONS,
+  llmModelsForProvider,
+  OPENAI_TTS_MODELS,
+  OPENAI_TTS_VOICES,
+  SARVAM_LANGUAGES,
+  SARVAM_STT_MODELS,
+  SARVAM_TTS_MODELS,
+  SARVAM_TTS_SPEAKERS,
+  STT_PROVIDER_OPTIONS,
+  TTS_PROVIDER_OPTIONS,
+  withCurrentOption,
+  type SelectOption,
+} from "../lib/providerModels";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
@@ -21,35 +38,29 @@ type Props = {
 type SecretDraft = Record<string, string>;
 type ValueDraft = Record<string, string>;
 
-const SECRET_FIELDS: Array<{
-  key: keyof SettingsView["secrets"];
-  label: string;
-  placeholder: string;
-}> = [
-  { key: "groqApiKey", label: "Groq API key", placeholder: "gsk_…" },
-  { key: "openaiApiKey", label: "OpenAI API key", placeholder: "sk-…" },
-  { key: "llmApiKey", label: "LLM API key (compat)", placeholder: "Optional override" },
-  { key: "deepgramApiKey", label: "Deepgram API key", placeholder: "Hosted STT" },
-  { key: "cartesiaApiKey", label: "Cartesia API key", placeholder: "Hosted TTS" },
-  { key: "sarvamApiKey", label: "Sarvam API key", placeholder: "India BYOK" },
-  { key: "githubToken", label: "GitHub token", placeholder: "Optional, higher rate limits" },
-  { key: "anthropicApiKey", label: "Anthropic API key", placeholder: "Reserved" },
-];
-
 function Field({
   id,
   label,
   hint,
+  required,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
+  required?: boolean;
   children: ReactNode;
 }) {
   return (
     <label htmlFor={id} className="flex flex-col gap-1">
-      <span className="text-[12px] font-semibold text-ink">{label}</span>
+      <span className="text-[12px] font-semibold text-ink">
+        {label}
+        {required ? (
+          <span className="ml-0.5 text-danger" aria-hidden>
+            *
+          </span>
+        ) : null}
+      </span>
       {children}
       {hint ? (
         <span className="text-[11px] font-medium text-mute">{hint}</span>
@@ -63,22 +74,30 @@ function SelectInput({
   value,
   onChange,
   options,
+  required,
+  allowEmpty,
+  emptyLabel = "Select…",
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
-  options: Array<{ value: string; label: string }>;
+  options: SelectOption[];
+  required?: boolean;
+  allowEmpty?: boolean;
+  emptyLabel?: string;
 }) {
   return (
     <select
       id={id}
       value={value}
+      required={required}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
         "h-10 w-full cursor-pointer rounded-2xl border border-rule bg-elevated px-3 text-[14px] font-medium text-ink outline-none",
         "focus:border-ink focus:shadow-[0_0_0_3px_var(--accent-soft)]",
       )}
     >
+      {allowEmpty ? <option value="">{emptyLabel}</option> : null}
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -86,6 +105,17 @@ function SelectInput({
       ))}
     </select>
   );
+}
+
+function secretNeeded(
+  view: SettingsView | null,
+  secrets: SecretDraft,
+  key: keyof SettingsView["secrets"],
+): boolean {
+  const draft = secrets[key];
+  if (draft !== undefined && draft.trim() !== "") return false;
+  if (draft === "") return true;
+  return !view?.secrets[key]?.set;
 }
 
 export function SettingsModal({ open, onClose, onSaved }: Props) {
@@ -97,6 +127,44 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [secrets, setSecrets] = useState<SecretDraft>({});
   const [values, setValues] = useState<ValueDraft>({});
+  const [customLlmModel, setCustomLlmModel] = useState(false);
+
+  const llmProvider = values.llmProvider ?? "groq";
+  const sttProvider = values.sttProvider ?? "auto";
+  const ttsProvider = values.ttsProvider ?? "auto";
+
+  const llmModelOptions = useMemo(
+    () => withCurrentOption(llmModelsForProvider(llmProvider), values.llmModel),
+    [llmProvider, values.llmModel],
+  );
+
+  const needsGroqKey = llmProvider === "groq";
+  const needsOpenAiKey =
+    llmProvider === "openai" ||
+    sttProvider === "openai" ||
+    ttsProvider === "openai";
+  const needsLlmCompatKey = llmProvider === "openai_compatible";
+  const needsLlmBaseUrl = llmProvider === "openai_compatible";
+  const needsSarvamKey =
+    llmProvider === "sarvam" ||
+    sttProvider === "sarvam" ||
+    ttsProvider === "sarvam";
+  const needsDeepgramKey = sttProvider === "deepgram";
+  const needsCartesiaKey = ttsProvider === "cartesia";
+  const needsWhisperUrl = sttProvider === "whisper_http";
+  const needsPiperUrl = ttsProvider === "piper_http";
+  const showCartesiaDetails =
+    ttsProvider === "cartesia" || ttsProvider === "auto";
+  const showOpenAiVoiceDetails =
+    sttProvider === "openai" ||
+    ttsProvider === "openai" ||
+    llmProvider === "openai";
+  const showSarvamDetails = needsSarvamKey;
+  const showLocalUrls =
+    needsWhisperUrl ||
+    needsPiperUrl ||
+    sttProvider === "auto" ||
+    ttsProvider === "auto";
 
   useEffect(() => {
     if (!open) return;
@@ -105,27 +173,36 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     setError(null);
     setOk(null);
     setSecrets({});
+    setCustomLlmModel(false);
     fetchSettings()
       .then((v) => {
         if (cancelled) return;
         setView(v);
+        const provider = v.values.llmProvider || "groq";
+        const catalog = llmModelsForProvider(provider);
+        const model = v.values.llmModel || defaultLlmModel(provider);
+        setCustomLlmModel(
+          Boolean(model) && !catalog.some((o) => o.value === model),
+        );
         setValues({
-          llmProvider: v.values.llmProvider,
-          llmModel: v.values.llmModel,
+          llmProvider: provider,
+          llmModel: model,
           llmBaseUrl: v.values.llmBaseUrl,
-          sttProvider: v.values.sttProvider,
-          ttsProvider: v.values.ttsProvider,
+          sttProvider: v.values.sttProvider || "auto",
+          ttsProvider: v.values.ttsProvider || "auto",
           cartesiaVoiceId: v.values.cartesiaVoiceId,
-          cartesiaModel: v.values.cartesiaModel,
+          cartesiaModel: v.values.cartesiaModel || "sonic-latest",
           openaiBaseUrl: v.values.openaiBaseUrl,
-          openaiTtsModel: v.values.openaiTtsModel,
-          openaiTtsVoice: v.values.openaiTtsVoice,
+          openaiTtsModel: v.values.openaiTtsModel || "tts-1",
+          openaiTtsVoice: v.values.openaiTtsVoice || "alloy",
           sarvamBaseUrl: v.values.sarvamBaseUrl,
-          sarvamLlmModel: v.values.sarvamLlmModel,
-          sarvamSttModel: v.values.sarvamSttModel,
-          sarvamTtsModel: v.values.sarvamTtsModel,
-          sarvamTtsSpeaker: v.values.sarvamTtsSpeaker,
-          sarvamLanguageCode: v.values.sarvamLanguageCode,
+          sarvamLlmModel:
+            v.values.sarvamLlmModel || "sarvam-105b-conversations",
+          sarvamSttModel: v.values.sarvamSttModel || "saaras:v4",
+          sarvamTtsModel: v.values.sarvamTtsModel || "bulbul:v4-flash",
+          sarvamTtsSpeaker:
+            v.values.sarvamTtsSpeaker || "simran_en_customer",
+          sarvamLanguageCode: v.values.sarvamLanguageCode || "en-IN",
           whisperUrl: v.values.whisperUrl,
           piperUrl: v.values.piperUrl,
           voiceDailyBudgetUsd: String(v.values.voiceDailyBudgetUsd),
@@ -160,14 +237,72 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
   if (!open) return null;
 
+  function setValue(key: string, v: string) {
+    setValues((s) => ({ ...s, [key]: v }));
+  }
+
+  function onLlmProviderChange(next: string) {
+    const nextDefault = defaultLlmModel(next);
+    setCustomLlmModel(false);
+    setValues((s) => ({
+      ...s,
+      llmProvider: next,
+      llmModel: nextDefault,
+      ...(next === "sarvam"
+        ? { sarvamLlmModel: s.sarvamLlmModel || nextDefault }
+        : {}),
+    }));
+  }
+
+  function validateRequired(): string | null {
+    if (!llmProvider) return "LLM provider is required.";
+    if (!(values.llmModel ?? "").trim()) return "LLM model is required.";
+    if (!sttProvider) return "STT provider is required.";
+    if (!ttsProvider) return "TTS provider is required.";
+    if (needsLlmBaseUrl && !(values.llmBaseUrl ?? "").trim()) {
+      return "LLM base URL is required for OpenAI-compatible.";
+    }
+    if (needsGroqKey && secretNeeded(view, secrets, "groqApiKey")) {
+      return "Groq API key is required.";
+    }
+    if (needsOpenAiKey && secretNeeded(view, secrets, "openaiApiKey")) {
+      const hasLlmKey = !secretNeeded(view, secrets, "llmApiKey");
+      if (!hasLlmKey) return "OpenAI API key is required.";
+    }
+    if (needsSarvamKey && secretNeeded(view, secrets, "sarvamApiKey")) {
+      return "Sarvam API key is required.";
+    }
+    if (needsDeepgramKey && secretNeeded(view, secrets, "deepgramApiKey")) {
+      return "Deepgram API key is required.";
+    }
+    if (needsCartesiaKey && secretNeeded(view, secrets, "cartesiaApiKey")) {
+      return "Cartesia API key is required.";
+    }
+    if (needsWhisperUrl && !(values.whisperUrl ?? "").trim()) {
+      return "Whisper URL is required.";
+    }
+    if (needsPiperUrl && !(values.piperUrl ?? "").trim()) {
+      return "Piper URL is required.";
+    }
+    if (needsCartesiaKey && !(values.cartesiaModel ?? "").trim()) {
+      return "Cartesia model is required.";
+    }
+    return null;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
     setOk(null);
     try {
+      const invalid = validateRequired();
+      if (invalid) throw new Error(invalid);
+
       const patch: SettingsUpdate = {};
-      for (const { key } of SECRET_FIELDS) {
+      for (const key of Object.keys(secrets) as Array<
+        keyof SettingsView["secrets"]
+      >) {
         const draft = secrets[key];
         if (draft === undefined) continue;
         patch[key] = draft;
@@ -197,6 +332,9 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           patch[key] = values[key];
         }
       }
+      if (llmProvider === "sarvam" && values.llmModel) {
+        patch.sarvamLlmModel = values.llmModel;
+      }
       const numKeys = [
         "voiceDailyBudgetUsd",
         "llmDailyBudgetUsd",
@@ -225,6 +363,61 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     }
   }
 
+  function secretField(
+    key: keyof SettingsView["secrets"],
+    label: string,
+    placeholder: string,
+    required: boolean,
+  ) {
+    const meta = view?.secrets[key];
+    const mustEnter = required && secretNeeded(view, secrets, key);
+    return (
+      <Field
+        key={key}
+        id={`sec-${key}`}
+        label={label}
+        required={mustEnter}
+        hint={
+          secrets[key] === ""
+            ? "Will clear on save"
+            : meta?.set
+              ? `Currently set ${meta.hint ?? ""}`.trim()
+              : required
+                ? "Required for the selected providers"
+                : "Optional"
+        }
+      >
+        <div className="flex gap-1.5">
+          <Input
+            id={`sec-${key}`}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            required={mustEnter}
+            placeholder={meta?.set ? "•••• (unchanged)" : placeholder}
+            value={secrets[key] ?? ""}
+            onChange={(e) =>
+              setSecrets((s) => ({
+                ...s,
+                [key]: e.target.value,
+              }))
+            }
+            className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+          />
+          {meta?.set ? (
+            <button
+              type="button"
+              className="h-10 shrink-0 cursor-pointer rounded-full bg-fill px-3 text-[11px] font-semibold text-mute hover:text-ink"
+              onClick={() => setSecrets((s) => ({ ...s, [key]: "" }))}
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+      </Field>
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6"
@@ -247,7 +440,8 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
             Settings
           </h2>
           <p className="hidden text-[12px] font-medium text-mute sm:block">
-            Keys stay on the server (`data/settings.json`)
+            <span className="text-danger">*</span> required · keys stay on the
+            server
           </p>
           <button
             type="button"
@@ -262,6 +456,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         <form
           onSubmit={(e) => void onSubmit(e)}
           className="flex min-h-0 flex-1 flex-col"
+          noValidate
         >
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-4">
             {loading ? (
@@ -273,148 +468,122 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               <>
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                    API keys
-                  </h3>
-                  <p className="text-[12px] font-medium text-mute">
-                    Leave blank to keep the current key. Enter a new value to
-                    replace, or use Clear then Save to remove the overlay key.
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {SECRET_FIELDS.map(({ key, label, placeholder }) => {
-                      const meta = view?.secrets[key];
-                      return (
-                        <Field
-                          key={key}
-                          id={`sec-${key}`}
-                          label={label}
-                          hint={
-                            secrets[key] === ""
-                              ? "Will clear on save"
-                              : meta?.set
-                                ? `Currently set ${meta.hint ?? ""}`.trim()
-                                : "Not set"
-                          }
-                        >
-                          <div className="flex gap-1.5">
-                            <Input
-                              id={`sec-${key}`}
-                              type="password"
-                              autoComplete="off"
-                              spellCheck={false}
-                              placeholder={
-                                meta?.set ? "•••• (unchanged)" : placeholder
-                              }
-                              value={secrets[key] ?? ""}
-                              onChange={(e) =>
-                                setSecrets((s) => ({
-                                  ...s,
-                                  [key]: e.target.value,
-                                }))
-                              }
-                              className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                            />
-                            {meta?.set ? (
-                              <button
-                                type="button"
-                                className="h-10 shrink-0 cursor-pointer rounded-full bg-fill px-3 text-[11px] font-semibold text-mute hover:text-ink"
-                                onClick={() =>
-                                  setSecrets((s) => ({ ...s, [key]: "" }))
-                                }
-                              >
-                                Clear
-                              </button>
-                            ) : null}
-                          </div>
-                        </Field>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
                     Providers
                   </h3>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Field id="llmProvider" label="LLM provider">
+                    <Field id="llmProvider" label="LLM provider" required>
                       <SelectInput
                         id="llmProvider"
-                        value={values.llmProvider ?? "groq"}
-                        onChange={(v) =>
-                          setValues((s) => ({ ...s, llmProvider: v }))
-                        }
-                        options={[
-                          { value: "groq", label: "Groq" },
-                          {
-                            value: "openai_compatible",
-                            label: "OpenAI-compatible",
-                          },
-                          { value: "openai", label: "OpenAI" },
-                          { value: "sarvam", label: "Sarvam" },
-                        ]}
-                      />
-                    </Field>
-                    <Field id="llmModel" label="LLM model">
-                      <Input
-                        id="llmModel"
-                        value={values.llmModel ?? ""}
-                        onChange={(e) =>
-                          setValues((s) => ({
-                            ...s,
-                            llmModel: e.target.value,
-                          }))
-                        }
-                        className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        value={llmProvider}
+                        required
+                        onChange={onLlmProviderChange}
+                        options={LLM_PROVIDER_OPTIONS}
                       />
                     </Field>
                     <Field
-                      id="llmBaseUrl"
-                      label="LLM base URL"
-                      hint="Ollama / OpenRouter / LM Studio"
+                      id="llmModel"
+                      label="LLM model"
+                      required
+                      hint={
+                        customLlmModel
+                          ? "Custom model id for this provider"
+                          : `Models for ${llmProvider}`
+                      }
                     >
-                      <Input
-                        id="llmBaseUrl"
-                        value={values.llmBaseUrl ?? ""}
-                        onChange={(e) =>
-                          setValues((s) => ({
-                            ...s,
-                            llmBaseUrl: e.target.value,
-                          }))
-                        }
-                        placeholder="http://127.0.0.1:11434/v1"
-                        className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                      />
+                      {customLlmModel || llmProvider === "openai_compatible" ? (
+                        <div className="space-y-1.5">
+                          <SelectInput
+                            id="llmModel-preset"
+                            value={
+                              llmModelOptions.some(
+                                (o) => o.value === values.llmModel,
+                              )
+                                ? (values.llmModel ?? "")
+                                : "__custom__"
+                            }
+                            onChange={(v) => {
+                              if (v === "__custom__") {
+                                setCustomLlmModel(true);
+                                return;
+                              }
+                              setCustomLlmModel(false);
+                              setValue("llmModel", v);
+                            }}
+                            options={[
+                              ...llmModelOptions,
+                              { value: "__custom__", label: "Custom…" },
+                            ]}
+                          />
+                          {(customLlmModel ||
+                            !llmModelOptions.some(
+                              (o) => o.value === values.llmModel,
+                            )) && (
+                            <Input
+                              id="llmModel"
+                              required
+                              value={values.llmModel ?? ""}
+                              onChange={(e) =>
+                                setValue("llmModel", e.target.value)
+                              }
+                              placeholder="model id"
+                              className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <SelectInput
+                          id="llmModel"
+                          value={values.llmModel ?? ""}
+                          required
+                          onChange={(v) => {
+                            if (v === "__custom__") {
+                              setCustomLlmModel(true);
+                              return;
+                            }
+                            setValue("llmModel", v);
+                          }}
+                          options={[
+                            ...llmModelOptions,
+                            { value: "__custom__", label: "Custom…" },
+                          ]}
+                        />
+                      )}
                     </Field>
-                    <Field id="sttProvider" label="STT provider">
+                    {needsLlmBaseUrl ? (
+                      <Field
+                        id="llmBaseUrl"
+                        label="LLM base URL"
+                        required
+                        hint="Ollama / OpenRouter / LM Studio"
+                      >
+                        <Input
+                          id="llmBaseUrl"
+                          required
+                          value={values.llmBaseUrl ?? ""}
+                          onChange={(e) =>
+                            setValue("llmBaseUrl", e.target.value)
+                          }
+                          placeholder="http://127.0.0.1:11434/v1"
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    ) : null}
+                    <Field id="sttProvider" label="STT provider" required>
                       <SelectInput
                         id="sttProvider"
-                        value={values.sttProvider ?? "auto"}
-                        onChange={(v) =>
-                          setValues((s) => ({ ...s, sttProvider: v }))
-                        }
-                        options={[
-                          { value: "auto", label: "Auto" },
-                          { value: "deepgram", label: "Deepgram" },
-                          { value: "openai", label: "OpenAI Whisper" },
-                          { value: "sarvam", label: "Sarvam" },
-                          { value: "whisper_http", label: "Whisper HTTP" },
-                        ]}
+                        value={sttProvider}
+                        required
+                        onChange={(v) => setValue("sttProvider", v)}
+                        options={STT_PROVIDER_OPTIONS}
                       />
                     </Field>
-                    <Field id="ttsProvider" label="TTS provider">
+                    <Field id="ttsProvider" label="TTS provider" required>
                       <SelectInput
                         id="ttsProvider"
-                        value={values.ttsProvider ?? "auto"}
-                        onChange={(v) =>
-                          setValues((s) => ({ ...s, ttsProvider: v }))
-                        }
-                        options={[
-                          { value: "auto", label: "Auto" },
-                          { value: "cartesia", label: "Cartesia" },
-                          { value: "openai", label: "OpenAI TTS" },
-                          { value: "sarvam", label: "Sarvam" },
-                          { value: "piper_http", label: "Piper HTTP" },
-                        ]}
+                        value={ttsProvider}
+                        required
+                        onChange={(v) => setValue("ttsProvider", v)}
+                        options={TTS_PROVIDER_OPTIONS}
                       />
                     </Field>
                   </div>
@@ -422,42 +591,272 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                    Voice details
+                    API keys
                   </h3>
+                  <p className="text-[12px] font-medium text-mute">
+                    Leave blank to keep a current key. Starred keys are required
+                    for the providers you selected (unless already set).
+                  </p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {(
-                      [
-                        ["cartesiaVoiceId", "Cartesia voice ID"],
-                        ["cartesiaModel", "Cartesia model"],
-                        ["openaiBaseUrl", "OpenAI base URL"],
-                        ["openaiTtsModel", "OpenAI TTS model"],
-                        ["openaiTtsVoice", "OpenAI TTS voice"],
-                        ["sarvamBaseUrl", "Sarvam base URL"],
-                        ["sarvamLlmModel", "Sarvam LLM model"],
-                        ["sarvamSttModel", "Sarvam STT model"],
-                        ["sarvamTtsModel", "Sarvam TTS model"],
-                        ["sarvamTtsSpeaker", "Sarvam TTS speaker"],
-                        ["sarvamLanguageCode", "Sarvam language"],
-                        ["whisperUrl", "Whisper URL"],
-                        ["piperUrl", "Piper URL"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <Field key={key} id={key} label={label}>
+                    {needsGroqKey
+                      ? secretField(
+                          "groqApiKey",
+                          "Groq API key",
+                          "gsk_…",
+                          true,
+                        )
+                      : null}
+                    {needsOpenAiKey || needsLlmCompatKey
+                      ? secretField(
+                          "openaiApiKey",
+                          "OpenAI API key",
+                          "sk-…",
+                          needsOpenAiKey,
+                        )
+                      : null}
+                    {needsLlmCompatKey
+                      ? secretField(
+                          "llmApiKey",
+                          "LLM API key (compat)",
+                          "Optional override",
+                          false,
+                        )
+                      : null}
+                    {needsDeepgramKey
+                      ? secretField(
+                          "deepgramApiKey",
+                          "Deepgram API key",
+                          "Hosted STT",
+                          true,
+                        )
+                      : null}
+                    {needsCartesiaKey
+                      ? secretField(
+                          "cartesiaApiKey",
+                          "Cartesia API key",
+                          "Hosted TTS",
+                          true,
+                        )
+                      : null}
+                    {needsSarvamKey
+                      ? secretField(
+                          "sarvamApiKey",
+                          "Sarvam API key",
+                          "India BYOK",
+                          true,
+                        )
+                      : null}
+                    {secretField(
+                      "githubToken",
+                      "GitHub token",
+                      "Optional, higher rate limits",
+                      false,
+                    )}
+                    {secretField(
+                      "anthropicApiKey",
+                      "Anthropic API key",
+                      "Reserved",
+                      false,
+                    )}
+                  </div>
+                </section>
+
+                {showCartesiaDetails ? (
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      Cartesia
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        id="cartesiaModel"
+                        label="Cartesia model"
+                        required={needsCartesiaKey}
+                      >
+                        <SelectInput
+                          id="cartesiaModel"
+                          value={values.cartesiaModel ?? "sonic-latest"}
+                          required={needsCartesiaKey}
+                          onChange={(v) => setValue("cartesiaModel", v)}
+                          options={withCurrentOption(
+                            CARTESIA_MODELS,
+                            values.cartesiaModel,
+                          )}
+                        />
+                      </Field>
+                      <Field
+                        id="cartesiaVoiceId"
+                        label="Cartesia voice ID"
+                        hint="From Cartesia voices API"
+                      >
                         <Input
-                          id={key}
-                          value={values[key] ?? ""}
+                          id="cartesiaVoiceId"
+                          value={values.cartesiaVoiceId ?? ""}
                           onChange={(e) =>
-                            setValues((s) => ({
-                              ...s,
-                              [key]: e.target.value,
-                            }))
+                            setValue("cartesiaVoiceId", e.target.value)
                           }
                           className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
                         />
                       </Field>
-                    ))}
-                  </div>
-                </section>
+                    </div>
+                  </section>
+                ) : null}
+
+                {showOpenAiVoiceDetails ? (
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      OpenAI voice
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field id="openaiTtsModel" label="OpenAI TTS model">
+                        <SelectInput
+                          id="openaiTtsModel"
+                          value={values.openaiTtsModel ?? "tts-1"}
+                          onChange={(v) => setValue("openaiTtsModel", v)}
+                          options={withCurrentOption(
+                            OPENAI_TTS_MODELS,
+                            values.openaiTtsModel,
+                          )}
+                        />
+                      </Field>
+                      <Field id="openaiTtsVoice" label="OpenAI TTS voice">
+                        <SelectInput
+                          id="openaiTtsVoice"
+                          value={values.openaiTtsVoice ?? "alloy"}
+                          onChange={(v) => setValue("openaiTtsVoice", v)}
+                          options={withCurrentOption(
+                            OPENAI_TTS_VOICES,
+                            values.openaiTtsVoice,
+                          )}
+                        />
+                      </Field>
+                      <Field
+                        id="openaiBaseUrl"
+                        label="OpenAI base URL"
+                        hint="Leave blank for api.openai.com"
+                      >
+                        <Input
+                          id="openaiBaseUrl"
+                          value={values.openaiBaseUrl ?? ""}
+                          onChange={(e) =>
+                            setValue("openaiBaseUrl", e.target.value)
+                          }
+                          placeholder="https://api.openai.com/v1"
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    </div>
+                  </section>
+                ) : null}
+
+                {showSarvamDetails ? (
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      Sarvam
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field id="sarvamSttModel" label="Sarvam STT model">
+                        <SelectInput
+                          id="sarvamSttModel"
+                          value={values.sarvamSttModel ?? "saaras:v4"}
+                          onChange={(v) => setValue("sarvamSttModel", v)}
+                          options={withCurrentOption(
+                            SARVAM_STT_MODELS,
+                            values.sarvamSttModel,
+                          )}
+                        />
+                      </Field>
+                      <Field id="sarvamTtsModel" label="Sarvam TTS model">
+                        <SelectInput
+                          id="sarvamTtsModel"
+                          value={values.sarvamTtsModel ?? "bulbul:v4-flash"}
+                          onChange={(v) => setValue("sarvamTtsModel", v)}
+                          options={withCurrentOption(
+                            SARVAM_TTS_MODELS,
+                            values.sarvamTtsModel,
+                          )}
+                        />
+                      </Field>
+                      <Field id="sarvamTtsSpeaker" label="Sarvam TTS speaker">
+                        <SelectInput
+                          id="sarvamTtsSpeaker"
+                          value={
+                            values.sarvamTtsSpeaker ?? "simran_en_customer"
+                          }
+                          onChange={(v) => setValue("sarvamTtsSpeaker", v)}
+                          options={withCurrentOption(
+                            SARVAM_TTS_SPEAKERS,
+                            values.sarvamTtsSpeaker,
+                          )}
+                        />
+                      </Field>
+                      <Field id="sarvamLanguageCode" label="Sarvam language">
+                        <SelectInput
+                          id="sarvamLanguageCode"
+                          value={values.sarvamLanguageCode ?? "en-IN"}
+                          onChange={(v) => setValue("sarvamLanguageCode", v)}
+                          options={withCurrentOption(
+                            SARVAM_LANGUAGES,
+                            values.sarvamLanguageCode,
+                          )}
+                        />
+                      </Field>
+                      <Field
+                        id="sarvamBaseUrl"
+                        label="Sarvam base URL"
+                        hint="Optional override"
+                      >
+                        <Input
+                          id="sarvamBaseUrl"
+                          value={values.sarvamBaseUrl ?? ""}
+                          onChange={(e) =>
+                            setValue("sarvamBaseUrl", e.target.value)
+                          }
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    </div>
+                  </section>
+                ) : null}
+
+                {showLocalUrls ? (
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      Local sidecars
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        id="whisperUrl"
+                        label="Whisper URL"
+                        required={needsWhisperUrl}
+                      >
+                        <Input
+                          id="whisperUrl"
+                          required={needsWhisperUrl}
+                          value={values.whisperUrl ?? ""}
+                          onChange={(e) =>
+                            setValue("whisperUrl", e.target.value)
+                          }
+                          placeholder="http://127.0.0.1:8000"
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                      <Field
+                        id="piperUrl"
+                        label="Piper URL"
+                        required={needsPiperUrl}
+                      >
+                        <Input
+                          id="piperUrl"
+                          required={needsPiperUrl}
+                          value={values.piperUrl ?? ""}
+                          onChange={(e) => setValue("piperUrl", e.target.value)}
+                          placeholder="http://127.0.0.1:5000"
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    </div>
+                  </section>
+                ) : null}
 
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
@@ -475,18 +874,14 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                         ["maxCallDurationSec", "Max call duration (sec)"],
                       ] as const
                     ).map(([key, label]) => (
-                      <Field key={key} id={key} label={label}>
+                      <Field key={key} id={key} label={label} required>
                         <Input
                           id={key}
                           type="number"
                           step="any"
+                          required
                           value={values[key] ?? ""}
-                          onChange={(e) =>
-                            setValues((s) => ({
-                              ...s,
-                              [key]: e.target.value,
-                            }))
-                          }
+                          onChange={(e) => setValue(key, e.target.value)}
                           className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
                         />
                       </Field>

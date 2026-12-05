@@ -22,12 +22,14 @@ function SelectField({
   options,
   disabled,
   onChange,
+  hint,
 }: {
   label: string;
   value: string;
   options: ProviderOption[];
   disabled?: boolean;
   onChange: (id: string) => void;
+  hint?: string;
 }) {
   const normalized = value.toLowerCase().replace(/_/g, "-");
   const match = options.find(
@@ -37,30 +39,35 @@ function SelectField({
   const empty = options.length === 0;
 
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-[11px] font-semibold tracking-[-0.01em] text-mute">
-        {label}
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
+          {label}
+        </span>
+        {hint ? (
+          <span className="truncate text-[10px] font-medium text-mute">
+            {hint}
+          </span>
+        ) : null}
       </span>
       <Select
         size="sm"
-        value={selectValue}
+        value={empty ? "" : selectValue}
         disabled={disabled || empty}
-        onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
         aria-label={label}
-        className="bg-fog"
-      >
-        {empty ? (
-          <option value="">None available</option>
-        ) : (
-          options.map((o) => (
-            <option key={o.id} value={o.id} disabled={!o.available}>
-              {o.label}
-              {!o.available ? " (off)" : ""}
-            </option>
-          ))
-        )}
-      </Select>
-    </label>
+        placeholder={empty ? "None available" : "Choose…"}
+        options={
+          empty
+            ? [{ value: "__none", label: "None available", disabled: true }]
+            : options.map((o) => ({
+                value: o.id,
+                label: o.available ? o.label : `${o.label} — off`,
+                disabled: !o.available,
+              }))
+        }
+      />
+    </div>
   );
 }
 
@@ -71,7 +78,6 @@ export function ProviderPicker({
   sttLocked,
   onChange,
 }: Props) {
-  // Prefer real backends; hide stubs unless nothing else is configured.
   const forKind = (kind: ProviderOption["kind"]) => {
     const all = available.filter((o) => o.kind === kind);
     const real = all.filter((o) => !o.id.startsWith("stub"));
@@ -83,9 +89,10 @@ export function ProviderPicker({
   const llmOpts = forKind("llm");
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-[18px] border border-rule/50 bg-elevated/70 px-3 py-3 sm:flex-row sm:items-end sm:gap-3">
+    <div className="grid gap-3 sm:grid-cols-3">
       <SelectField
         label="Listen"
+        hint="STT"
         value={selection.stt}
         options={sttOpts}
         disabled={disabled || sttLocked}
@@ -93,6 +100,7 @@ export function ProviderPicker({
       />
       <SelectField
         label="Speak"
+        hint="TTS"
         value={selection.tts}
         options={ttsOpts}
         disabled={disabled}
@@ -100,6 +108,7 @@ export function ProviderPicker({
       />
       <SelectField
         label="Model"
+        hint="LLM"
         value={selection.llm}
         options={llmOpts}
         disabled={disabled}

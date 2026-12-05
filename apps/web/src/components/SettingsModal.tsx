@@ -89,21 +89,26 @@ function SelectInput({
   allowEmpty?: boolean;
   emptyLabel?: string;
 }) {
+  const items = allowEmpty
+    ? [{ value: "", label: emptyLabel }, ...options]
+    : options;
+  // Radix disallows empty string values — map "" sentinel for allowEmpty.
+  const EMPTY = "__empty__";
+  const mapped = items.map((o) =>
+    o.value === "" ? { ...o, value: EMPTY } : o,
+  );
+  const current = value === "" && allowEmpty ? EMPTY : value;
+
   return (
     <Select
       id={id}
       size="md"
-      value={value}
+      value={current}
       required={required}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {allowEmpty ? <option value="">{emptyLabel}</option> : null}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </Select>
+      onValueChange={(v) => onChange(v === EMPTY ? "" : v)}
+      placeholder={emptyLabel}
+      options={mapped}
+    />
   );
 }
 

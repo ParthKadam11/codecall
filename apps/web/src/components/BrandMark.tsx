@@ -7,14 +7,16 @@ type BrandMarkProps = {
   title?: string;
 };
 
-/** Code brackets + voice bars — the CodeCall mark. */
+/**
+ * Code brackets + voice bars — fixed brand colors (not theme-inverted).
+ * Plate stays near-black; marks stay light so the logo reads the same in light/dark.
+ */
 export function BrandMark({
   className,
   live = false,
   title = "CodeCall",
 }: BrandMarkProps) {
-  const stroke = live ? "stroke-live" : "stroke-fog";
-  const fill = live ? "fill-live" : "fill-fog";
+  const mark = live ? "#30d158" : "#f5f5f7";
 
   return (
     <svg
@@ -26,25 +28,25 @@ export function BrandMark({
       aria-label={title}
     >
       <title>{title}</title>
-      <rect width="64" height="64" rx="14" className="fill-ink" />
+      <rect width="64" height="64" rx="14" fill="#1d1d1f" />
       <path
         d="M22 18.5 12.5 32 22 45.5"
-        className={stroke}
+        stroke={mark}
         strokeWidth="5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M42 18.5 51.5 32 42 45.5"
-        className={stroke}
+        stroke={mark}
         strokeWidth="5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="26.2" y="24" width="3.6" height="16" rx="1.8" className={fill} />
-      <rect x="30.2" y="18" width="3.6" height="28" rx="1.8" className={fill} />
-      <rect x="34.2" y="24" width="3.6" height="16" rx="1.8" className={fill} />
-      {live ? <circle cx="52" cy="12" r="4.2" className="fill-danger" /> : null}
+      <rect x="26.2" y="24" width="3.6" height="16" rx="1.8" fill={mark} />
+      <rect x="30.2" y="18" width="3.6" height="28" rx="1.8" fill={mark} />
+      <rect x="34.2" y="24" width="3.6" height="16" rx="1.8" fill={mark} />
+      {live ? <circle cx="52" cy="12" r="4.2" fill="#d70015" /> : null}
     </svg>
   );
 }

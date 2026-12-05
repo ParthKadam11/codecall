@@ -52,6 +52,7 @@ export function SiteHeader() {
                 Start
               </NavLink>
             </nav>
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -60,7 +61,6 @@ export function SiteHeader() {
             >
               <Settings className="size-3.5" strokeWidth={2} aria-hidden />
             </button>
-            <ThemeToggle />
           </div>
         </div>
       </header>

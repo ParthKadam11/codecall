@@ -5,7 +5,6 @@ import type {
 } from "@codecall/shared";
 import {
   Coins,
-  History,
   LoaderCircle,
   Pause,
   Play,
@@ -14,7 +13,6 @@ import {
   Sparkles,
   Volume2,
   Wrench,
-  X,
 } from "lucide-react";
 import {
   AnimatePresence,
@@ -23,6 +21,7 @@ import {
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { ThinkingOrb } from "thinking-orbs";
+import { ChatSidebar } from "../components/ChatSidebar";
 import { ImpactFlash } from "../components/ImpactFlash";
 import { ProviderPicker } from "../components/ProviderPicker";
 import { Button } from "../components/ui/button";
@@ -37,6 +36,17 @@ import {
   stopBrowserSpeak,
   type BrowserLiteHandle,
 } from "../lib/browserLite";
+import {
+  createChat,
+  deleteChat,
+  getActiveChatId,
+  getChat,
+  listChats,
+  setActiveChatId,
+  titleFromTranscript,
+  upsertChat,
+  type StoredChat,
+} from "../lib/chatStore";
 import { cn } from "../lib/cn";
 import { armCoyote, COYOTE_MS, inCoyote } from "../lib/feel";
 import { pcm16ToBase64, startMicPcm, type MicHandle } from "../lib/mic";
@@ -194,19 +204,21 @@ export function SessionPage() {
   const [degradeHint, setDegradeHint] = useState<string | null>(null);
   const [micLive, setMicLive] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [providerSel, setProviderSel] = useState<ProviderSel | null>(null);
   const [providerOpts, setProviderOpts] = useState<ProviderOption[]>([]);
   const [browserLite, setBrowserLite] = useState(false);
+  const [chats, setChats] = useState<StoredChat[]>([]);
+  const [activeChatId, setActiveChatIdState] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const providersAppliedRef = useRef(false);
   const browserLiteRef = useRef(false);
+  const chatHydratedRef = useRef(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
   const liteListenRef = useRef<BrowserLiteHandle | null>(null);
   const playerRef = useRef<PcmPlayer | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const historyScrollRef = useRef<HTMLDivElement | null>(null);
   const indexingRef = useRef(false);
   const pendingUserRef = useRef<string | null>(null);
   const sendCoyoteRef = useRef(0);
@@ -221,6 +233,68 @@ export function SessionPage() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 1800);
   };
+
+  const refreshChatList = () => setChats(listChats());
+
+  const loadChatIntoUi = (chat: StoredChat) => {
+    setActiveChatIdState(chat.id);
+    setActiveChatId(chat.id);
+    setTranscript(chat.transcript.map((l) => ({ ...l })));
+    setPartial("");
+    setTextInput("");
+    if (chat.repoUrl) setUrl(chat.repoUrl);
+    if (chat.repoId) {
+      setRepo((prev) =>
+        prev?.repoId === chat.repoId
+          ? prev
+          : {
+              repoId: chat.repoId!,
+              cacheHit: true,
+              fileCount: null,
+              shaShort: null,
+            },
+      );
+    } else {
+      setRepo(null);
+    }
+  };
+
+  useEffect(() => {
+    const existing = listChats();
+    const activeId = getActiveChatId();
+    const active = (activeId && getChat(activeId)) || existing[0];
+    if (active) {
+      chatHydratedRef.current = true;
+      setChats(existing);
+      loadChatIntoUi(active);
+      return;
+    }
+    const created = createChat();
+    chatHydratedRef.current = true;
+    setChats([created]);
+    setActiveChatIdState(created.id);
+  }, []);
+
+  useEffect(() => {
+    if (!chatHydratedRef.current || !activeChatId) return;
+    const existing = getChat(activeChatId);
+    if (!existing) return;
+    const durable = transcript
+      .filter((l) => !l.pending)
+      .map(({ pending: _p, ...rest }) => rest);
+    const title = titleFromTranscript(
+      durable,
+      existing.repoId ? existing.repoId : "New chat",
+    );
+    upsertChat({
+      ...existing,
+      title,
+      transcript: durable,
+      repoId: repo?.repoId ?? existing.repoId,
+      repoUrl: url.trim() || existing.repoUrl,
+    });
+    refreshChatList();
+  }, [transcript, activeChatId, repo?.repoId, url]);
 
   const attachMetaToLastAssistant = (patch: Partial<TurnMeta>) => {
     setTranscript((prev) => {
@@ -523,9 +597,9 @@ export function SessionPage() {
   }, [repo?.repoId, callState, wsStatus]);
 
   useEffect(() => {
-    const el = historyOpen ? historyScrollRef.current : chatScrollRef.current;
+    const el = chatScrollRef.current;
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [transcript, partial, historyOpen]);
+  }, [transcript, partial]);
 
   const status = statusLabel(callState, voiceStarting, wsStatus, browserLite);
   const canCall = Boolean(repo?.repoId) && wsStatus === "open";
@@ -552,6 +626,21 @@ export function SessionPage() {
         fileCount: typeof res.fileCount === "number" ? res.fileCount : null,
         shaShort: typeof res.sha === "string" ? res.sha.slice(0, 7) : null,
       });
+      if (activeChatId) {
+        const existing = getChat(activeChatId);
+        if (existing) {
+          upsertChat({
+            ...existing,
+            repoId: res.repoId,
+            repoUrl: url.trim(),
+            title:
+              existing.transcript.length > 0
+                ? existing.title
+                : res.repoId,
+          });
+          refreshChatList();
+        }
+      }
       showToast(res.cacheHit ? "Cached" : "Indexed");
       triggerImpact();
       armCoyote(voiceCoyoteRef, COYOTE_MS * 2);
@@ -561,6 +650,71 @@ export function SessionPage() {
     } finally {
       indexingRef.current = false;
       setBusy(false);
+    }
+  }
+
+  function onUnlink() {
+    forceClearLocal();
+    setRepo(null);
+    setError(null);
+    setDegradeHint(null);
+    setCallState("idle");
+    if (activeChatId) {
+      const existing = getChat(activeChatId);
+      if (existing) {
+        upsertChat({
+          ...existing,
+          repoId: undefined,
+          repoUrl: url.trim() || undefined,
+        });
+        refreshChatList();
+      }
+    }
+    showToast("Unlinked");
+  }
+
+  function onNewChat() {
+    forceClearLocal();
+    setCallState("idle");
+    setPartial("");
+    setTextInput("");
+    setError(null);
+    const created = createChat({
+      repoId: repo?.repoId,
+      repoUrl: url.trim() || undefined,
+      title: repo?.repoId ? `Chat · ${repo.repoId}` : "New chat",
+    });
+    setTranscript([]);
+    setActiveChatIdState(created.id);
+    refreshChatList();
+    showToast("New chat");
+  }
+
+  function onSelectChat(id: string) {
+    if (id === activeChatId) return;
+    forceClearLocal();
+    setCallState("idle");
+    const chat = getChat(id);
+    if (!chat) return;
+    loadChatIntoUi(chat);
+    refreshChatList();
+  }
+
+  function onDeleteChat(id: string) {
+    forceClearLocal();
+    setCallState("idle");
+    const next = deleteChat(id);
+    refreshChatList();
+    if (next) {
+      loadChatIntoUi(next);
+    } else {
+      const created = createChat({
+        repoUrl: url.trim() || undefined,
+      });
+      setTranscript([]);
+      setRepo(null);
+      setActiveChatIdState(created.id);
+      refreshChatList();
     }
   }
 
@@ -747,150 +901,232 @@ export function SessionPage() {
     connectSession();
   }
 
+  const composer = (
+    <div className="flex w-full max-w-xl items-center gap-2">
+      <Input
+        type="text"
+        value={textInput}
+        onChange={(e) => setTextInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") sendText();
+        }}
+        placeholder="Message the repo…"
+        aria-label="Text message"
+        autoComplete="off"
+        spellCheck={false}
+        className="h-10 min-h-0 flex-1 rounded-full px-4 text-[13px]"
+      />
+      <Button
+        variant="solid"
+        className="h-10 shrink-0 rounded-full px-4 text-[13px]"
+        disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
+        onClick={sendText}
+      >
+        Send
+      </Button>
+    </div>
+  );
+
+  const empty = transcript.length === 0 && !partial;
+
   return (
-    <main className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-5xl flex-col gap-3 overflow-hidden px-5 py-5 sm:px-6">
+    <main className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-6xl flex-col overflow-hidden px-4 py-4 sm:px-5 sm:py-5">
       <ImpactFlash active={flash} />
 
-      <motion.section
-        initial={reduce ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={springSoft}
-        className="flex shrink-0 flex-col gap-2"
-      >
-        <div className="flex items-center gap-2">
-          <Input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void onIndex();
-            }}
-            placeholder="https://github.com/owner/repo"
-            aria-label="GitHub repository URL"
-            autoComplete="off"
-            spellCheck={false}
-            className="h-9 min-h-0 flex-1 rounded-full px-3.5 text-[13px]"
-          />
-          <Button
-            variant="solid"
-            className="h-9 shrink-0 rounded-full px-4 text-[13px]"
-            disabled={busy || !url.trim()}
-            onClick={() => void onIndex()}
-          >
-            {busy ? (
-              <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
-            ) : (
-              "Link"
-            )}
-          </Button>
-          {wsStatus !== "open" ? (
-            <Button
-              variant="ghost"
-              className="h-9 px-3 text-[13px]"
-              onClick={reconnect}
-              aria-label="Reconnect"
-            >
-              <RefreshCw className="size-3.5" aria-hidden />
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            className={cn(
-              "inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold tracking-[-0.01em]",
-              wsStatus === "open" ? "bg-live/15 text-live" : "bg-fill text-mute",
-            )}
-          >
-            {wsStatus === "open" ? "Online" : wsStatus}
-          </span>
-          {repo ? (
-            <>
-              <span className="inline-flex h-6 max-w-[14rem] items-center truncate rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-ink">
-                {repo.repoId}
-              </span>
-              <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-mute">
-                {repo.cacheHit ? "Cached" : "Fresh"}
-              </span>
-              {repo.fileCount != null ? (
-                <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tabular-nums tracking-[-0.01em] text-mute">
-                  {repo.fileCount} files
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <span className="text-[11px] font-medium text-mute">
-              Paste a public GitHub URL
-            </span>
-          )}
-        </div>
-        {error ? (
-          <p role="alert" className="text-[12px] font-medium text-danger">
-            {error}
-          </p>
-        ) : null}
-        {degradeHint ? (
-          <p className="text-[11px] font-medium text-mute">
-            {degradeHint}{" "}
-            <button
-              type="button"
-              className="cursor-pointer text-ink underline-offset-2 hover:underline"
-              onClick={() => setDegradeHint(null)}
-            >
-              Dismiss
-            </button>
-          </p>
-        ) : null}
-        {providerSel && providerOpts.length ? (
-          <ProviderPicker
-            available={providerOpts}
-            selection={providerSel}
-            disabled={wsStatus !== "open"}
-            sttLocked={liveActive}
-            onChange={changeProviders}
-          />
-        ) : null}
-      </motion.section>
-
-      <motion.section
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-rule/40 bg-elevated"
-        aria-label="Chat"
-        initial={reduce ? false : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ ...springSoft, delay: 0.04 }}
-      >
-        <div className="flex shrink-0 items-center gap-3 border-b border-rule/40 px-3 py-2.5 sm:px-4">
-          <ThinkingOrb
-            state={orbState(callState, voiceStarting, wsStatus)}
-            size={32}
-            theme={orbTheme}
-            aria-label={status}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold tracking-[-0.02em] text-ink">
-              {status}
-              {micLive ? " · mic" : ""}
-              {browserLite ? " · demo" : ""}
-            </p>
-            <p
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+        <motion.section
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={springSoft}
+          className="flex shrink-0 flex-col gap-2"
+          aria-labelledby="repo-section-title"
+        >
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2
+                id="repo-section-title"
+                className="text-[13px] font-semibold tracking-[-0.02em] text-ink"
+              >
+                Repository
+              </h2>
+              <p className="mt-0.5 text-[11px] font-medium text-mute">
+                Public GitHub URL to index for this chat
+              </p>
+            </div>
+            <span
               className={cn(
-                "truncate text-[11px] font-medium text-mute transition-opacity",
-                toast ? "opacity-100" : "opacity-0",
+                "inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold tracking-[-0.01em]",
+                wsStatus === "open"
+                  ? "bg-live/15 text-live"
+                  : "bg-fill text-mute",
               )}
-              aria-live="polite"
             >
-              {toast ?? "\u00a0"}
-            </p>
+              {wsStatus === "open" ? "Online" : wsStatus}
+            </span>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            {!liveActive ? (
+          <div className="flex items-center gap-2">
+            <Input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !repo) void onIndex();
+              }}
+              placeholder="https://github.com/owner/repo"
+              aria-label="GitHub repository URL"
+              autoComplete="off"
+              spellCheck={false}
+              disabled={Boolean(repo) || busy}
+              className="h-9 min-h-0 flex-1 rounded-full px-3.5 text-[13px] disabled:opacity-70"
+            />
+            {repo ? (
+              <Button
+                variant="quiet"
+                className="h-9 shrink-0 rounded-full px-4 text-[13px]"
+                disabled={busy || liveActive}
+                onClick={onUnlink}
+              >
+                Unlink
+              </Button>
+            ) : (
+              <Button
+                variant="solid"
+                className="h-9 shrink-0 rounded-full px-4 text-[13px]"
+                disabled={busy || !url.trim()}
+                onClick={() => void onIndex()}
+              >
+                {busy ? (
+                  <LoaderCircle
+                    className="size-3.5 animate-spin"
+                    aria-hidden
+                  />
+                ) : (
+                  "Link"
+                )}
+              </Button>
+            )}
+            {wsStatus !== "open" ? (
+              <Button
+                variant="ghost"
+                className="h-9 px-3 text-[13px]"
+                onClick={reconnect}
+                aria-label="Reconnect"
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {repo ? (
               <>
+                <span className="inline-flex h-6 max-w-[14rem] items-center truncate rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-ink">
+                  {repo.repoId}
+                </span>
+                <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-mute">
+                  {repo.cacheHit ? "Cached" : "Fresh"}
+                </span>
+                {repo.fileCount != null ? (
+                  <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tabular-nums tracking-[-0.01em] text-mute">
+                    {repo.fileCount} files
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              <span className="text-[11px] font-medium text-mute">
+                Paste a public GitHub URL, then Link
+              </span>
+            )}
+          </div>
+          {error ? (
+            <p role="alert" className="text-[12px] font-medium text-danger">
+              {error}
+            </p>
+          ) : null}
+          {degradeHint ? (
+            <p className="text-[11px] font-medium text-mute">
+              {degradeHint}{" "}
+              <button
+                type="button"
+                className="cursor-pointer text-ink underline-offset-2 hover:underline"
+                onClick={() => setDegradeHint(null)}
+              >
+                Dismiss
+              </button>
+            </p>
+          ) : null}
+        </motion.section>
+
+        {providerSel && providerOpts.length ? (
+          <motion.section
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springSoft, delay: 0.02 }}
+            className="flex shrink-0 flex-col gap-2 rounded-[18px] border border-rule/50 bg-elevated/70 px-3.5 py-3"
+            aria-labelledby="providers-section-title"
+          >
+            <div>
+              <h2
+                id="providers-section-title"
+                className="text-[13px] font-semibold tracking-[-0.02em] text-ink"
+              >
+                Providers
+              </h2>
+              <p className="mt-0.5 text-[11px] font-medium text-mute">
+                Choose listen, speak, and model for this session
+              </p>
+            </div>
+            <ProviderPicker
+              available={providerOpts}
+              selection={providerSel}
+              disabled={wsStatus !== "open"}
+              sttLocked={liveActive}
+              onChange={changeProviders}
+            />
+          </motion.section>
+        ) : null}
+
+        <motion.section
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-rule/40 bg-elevated"
+          aria-labelledby="conversation-section-title"
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...springSoft, delay: 0.04 }}
+        >
+          <div className="flex shrink-0 items-center gap-3 border-b border-rule/40 px-3 py-2.5 sm:px-4">
+            <ThinkingOrb
+              state={orbState(callState, voiceStarting, wsStatus)}
+              size={32}
+              theme={orbTheme}
+              aria-label={status}
+            />
+            <div className="min-w-0 flex-1">
+              <h2
+                id="conversation-section-title"
+                className="truncate text-[13px] font-semibold tracking-[-0.02em] text-ink"
+              >
+                Conversation
+              </h2>
+              <p
+                className={cn(
+                  "truncate text-[11px] font-medium text-mute transition-opacity",
+                  toast ? "opacity-100" : "opacity-90",
+                )}
+                aria-live="polite"
+              >
+                {toast ?? status}
+                {micLive ? " · mic" : ""}
+                {browserLite ? " · browser speech" : ""}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!liveActive ? (
                 <button
                   type="button"
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
@@ -898,214 +1134,137 @@ export function SessionPage() {
                   )}
                   aria-label="Start voice"
                 >
-                  <Play className="size-3.5" aria-hidden />
+                  <Play className="size-3.5 shrink-0" aria-hidden />
                   Start
                 </button>
+              ) : (
                 <button
                   type="button"
-                  disabled={
-                    (!canCall && !inCoyote(voiceCoyoteRef)) ||
-                    busy ||
-                    !browserLiteSupported()
-                  }
-                  onClick={startBrowserLite}
-                  title="Zero-key Web Speech demo — not the hosted SLA path"
+                  onClick={pauseVoice}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
-                    "cursor-pointer outline-none transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98]",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                    "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-soft",
-                    "disabled:pointer-events-none disabled:opacity-40",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
                   )}
-                  aria-label="Start browser lite voice demo"
+                  aria-label="Pause voice"
                 >
-                  Lite
+                  <Pause className="size-3.5 shrink-0" aria-hidden />
+                  Pause
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={pauseVoice}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
-                  "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
-                  "hover:bg-accent-soft",
-                  "focus-visible:ring-2 focus-visible:ring-ink/25",
-                )}
-                aria-label="Pause voice"
-              >
-                <Pause className="size-3.5" aria-hidden />
-                Pause
-              </button>
-            )}
-
-            <button
-              type="button"
-              className={cn(
-                "inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-mute",
-                "transition-colors duration-150 hover:bg-fill hover:text-ink",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
-                historyOpen && "bg-fill text-ink",
               )}
-              aria-pressed={historyOpen}
-              aria-label="History"
-              onClick={() => setHistoryOpen((v) => !v)}
-            >
-              <History className="size-3.5" aria-hidden />
-            </button>
-          </div>
-        </div>
-
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <AnimatePresence>
-            {historyOpen ? (
-              <motion.div
-                key="history"
-                className="absolute inset-0 z-20 flex flex-col bg-elevated"
-                initial={reduce ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                transition={springSoft}
-              >
-                <div className="flex shrink-0 items-center gap-2 border-b border-rule/40 px-3 py-2 sm:px-4">
-                  <h3 className="text-[13px] font-semibold text-ink">History</h3>
-                  <button
-                    type="button"
-                    className="ml-auto inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-mute hover:bg-fill hover:text-ink"
-                    aria-label="Close history"
-                    onClick={() => setHistoryOpen(false)}
-                  >
-                    <X className="size-3.5" aria-hidden />
-                  </button>
-                </div>
-                <div
-                  ref={historyScrollRef}
-                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
-                >
-                  {transcript.length === 0 ? (
-                    <p className="text-[13px] text-mute">No turns yet.</p>
-                  ) : null}
-                  {transcript.map((line) => (
-                    <article
-                      key={`hist-${line.id}`}
-                      className="mb-3 border-b border-rule/40 pb-2.5 last:border-b-0"
-                    >
-                      <div className="mb-1 flex items-center gap-2">
-                        <p className="text-[11px] font-semibold text-mute">
-                          {roleLabel(line.role)}
-                        </p>
-                        <MetaPills meta={line.meta} />
-                      </div>
-                      <p className="m-0 text-[13px] font-medium leading-relaxed text-ink">
-                        {line.text}
-                      </p>
-                    </article>
-                  ))}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-
-          <div
-            ref={chatScrollRef}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
-          >
-            {transcript.length === 0 && !partial ? (
-              <p className="px-4 py-12 text-center text-[13px] leading-relaxed text-mute">
-                Start voice or type a question about the repo.
-              </p>
-            ) : null}
-            <AnimatePresence initial={false}>
-              {transcript.map((line) => {
-                const isUser = line.role === "user";
-                return (
-                  <motion.article
-                    key={line.id}
-                    layout
-                    initial={reduce ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={springLayout}
-                    className={cn(
-                      "mb-3 max-w-[min(40rem,94%)]",
-                      isUser ? "ml-auto" : "mr-auto",
-                      line.pending && "opacity-60",
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "rounded-2xl px-3.5 py-2.5",
-                        isUser ? "bg-accent text-fog" : "bg-fog text-ink",
-                      )}
-                    >
-                      <div className="mb-1 flex items-center gap-2">
-                        <p
-                          className={cn(
-                            "text-[11px] font-semibold tracking-[-0.01em]",
-                            isUser ? "text-fog/70" : "text-mute",
-                          )}
-                        >
-                          {roleLabel(line.role)}
-                          {line.pending ? "…" : ""}
-                        </p>
-                        {!isUser ? <MetaPills meta={line.meta} /> : null}
-                      </div>
-                      <p className="m-0 text-[14px] font-medium leading-relaxed tracking-[-0.011em]">
-                        {line.text}
-                      </p>
-                      {line.meta?.cites?.length ? (
-                        <p
-                          className={cn(
-                            "mt-1.5 text-[10px] font-medium",
-                            isUser ? "text-fog/60" : "text-mute",
-                          )}
-                        >
-                          {line.meta.cites.slice(0, 2).join(" · ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
-            {partial ? (
-              <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
-                <div className="rounded-2xl bg-accent/80 px-3.5 py-2.5 text-fog">
-                  <p className="mb-1 text-[11px] font-semibold text-fog/70">
-                    You
-                  </p>
-                  <p className="m-0 text-[14px] font-medium leading-relaxed">
-                    {partial}
-                  </p>
-                </div>
-              </article>
-            ) : null}
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 border-t border-rule/40 px-3 py-2.5 sm:px-4">
-            <Input
-              type="text"
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") sendText();
-              }}
-              placeholder="Message the repo…"
-              aria-label="Text message"
-              autoComplete="off"
-              spellCheck={false}
-              className="h-9 min-h-0 rounded-full px-3.5 text-[13px]"
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <ChatSidebar
+              chats={chats}
+              activeId={activeChatId}
+              collapsed={sidebarCollapsed}
+              onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+              onNew={onNewChat}
+              onSelect={onSelectChat}
+              onDelete={onDeleteChat}
             />
-            <Button
-              variant="solid"
-              className="h-9 shrink-0 rounded-full px-4 text-[13px]"
-              disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
-              onClick={sendText}
-            >
-              Send
-            </Button>
+
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              {empty ? (
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-5 py-10">
+                  <div className="max-w-sm text-center">
+                    <p className="text-[15px] font-semibold tracking-[-0.02em] text-ink">
+                      Ask the repo
+                    </p>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-mute">
+                      Start voice or type a question. Answers stay short and
+                      cite real files.
+                    </p>
+                  </div>
+                  <div className="w-full max-w-xl">{composer}</div>
+                </div>
+              ) : (
+                <>
+                  <div
+                    ref={chatScrollRef}
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+                  >
+                    <AnimatePresence initial={false}>
+                      {transcript.map((line) => {
+                        const isUser = line.role === "user";
+                        return (
+                          <motion.article
+                            key={line.id}
+                            layout
+                            initial={reduce ? false : { opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={springLayout}
+                            className={cn(
+                              "mb-3 max-w-[min(40rem,94%)]",
+                              isUser ? "ml-auto" : "mr-auto",
+                              line.pending && "opacity-60",
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                "rounded-2xl px-3.5 py-2.5",
+                                isUser
+                                  ? "bg-accent text-fog"
+                                  : "bg-fog text-ink",
+                              )}
+                            >
+                              <div className="mb-1 flex min-w-0 items-center gap-2">
+                                <p
+                                  className={cn(
+                                    "shrink-0 text-[11px] font-semibold tracking-[-0.01em]",
+                                    isUser ? "text-fog/70" : "text-mute",
+                                  )}
+                                >
+                                  {roleLabel(line.role)}
+                                  {line.pending ? "…" : ""}
+                                </p>
+                                {!isUser ? (
+                                  <MetaPills meta={line.meta} />
+                                ) : null}
+                              </div>
+                              <p className="m-0 text-[14px] font-medium leading-relaxed tracking-[-0.011em] break-words">
+                                {line.text}
+                              </p>
+                              {line.meta?.cites?.length ? (
+                                <p
+                                  className={cn(
+                                    "mt-1.5 truncate text-[10px] font-medium",
+                                    isUser ? "text-fog/60" : "text-mute",
+                                  )}
+                                >
+                                  {line.meta.cites.slice(0, 2).join(" · ")}
+                                </p>
+                              ) : null}
+                            </div>
+                          </motion.article>
+                        );
+                      })}
+                    </AnimatePresence>
+                    {partial ? (
+                      <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
+                        <div className="rounded-2xl bg-accent/80 px-3.5 py-2.5 text-fog">
+                          <p className="mb-1 text-[11px] font-semibold text-fog/70">
+                            You
+                          </p>
+                          <p className="m-0 text-[14px] font-medium leading-relaxed break-words">
+                            {partial}
+                          </p>
+                        </div>
+                      </article>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 justify-center border-t border-rule/40 px-3 py-2.5 sm:px-4">
+                    {composer}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </motion.section>
+        </motion.section>
+      </div>
     </main>
   );
 }

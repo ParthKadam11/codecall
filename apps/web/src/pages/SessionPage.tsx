@@ -30,6 +30,13 @@ import { Input } from "../components/ui/input";
 import { useImpactFlash } from "../hooks/useImpactFlash";
 import { useTheme } from "../hooks/useTheme";
 import { fetchHealth, indexRepo } from "../lib/api";
+import {
+  browserLiteSupported,
+  speakBrowserLite,
+  startBrowserListen,
+  stopBrowserSpeak,
+  type BrowserLiteHandle,
+} from "../lib/browserLite";
 import { cn } from "../lib/cn";
 import { armCoyote, COYOTE_MS, inCoyote } from "../lib/feel";
 import { pcm16ToBase64, startMicPcm, type MicHandle } from "../lib/mic";
@@ -90,14 +97,19 @@ function statusLabel(
   callState: CallState,
   voiceStarting: boolean,
   wsStatus: string,
+  browserLite: boolean,
 ): string {
   if (wsStatus === "connecting") return "Connecting";
   if (wsStatus === "closed" || wsStatus === "error") return "Offline";
   if (voiceStarting) return "Starting";
   if (callState === "tool_pending") return "Looking up code";
   if (callState === "thinking") return "Thinking";
-  if (callState === "speaking") return "Speaking";
-  if (callState === "listening") return "Listening";
+  if (callState === "speaking") {
+    return browserLite ? "Lite speaking" : "Speaking";
+  }
+  if (callState === "listening") {
+    return browserLite ? "Lite listening" : "Listening";
+  }
   if (callState === "idle") return "Ready";
   return callState.replaceAll("_", " ");
 }
@@ -185,10 +197,13 @@ export function SessionPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [providerSel, setProviderSel] = useState<ProviderSel | null>(null);
   const [providerOpts, setProviderOpts] = useState<ProviderOption[]>([]);
+  const [browserLite, setBrowserLite] = useState(false);
   const providersAppliedRef = useRef(false);
+  const browserLiteRef = useRef(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
+  const liteListenRef = useRef<BrowserLiteHandle | null>(null);
   const playerRef = useRef<PcmPlayer | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const historyScrollRef = useRef<HTMLDivElement | null>(null);
@@ -254,6 +269,13 @@ export function SessionPage() {
       turnToolsRef.current = [];
       turnCitesRef.current = [];
       setTranscript((prev) => [...prev, { ...line, meta: { tools, cites } }]);
+      if (browserLiteRef.current && line.text.trim()) {
+        setCallState("speaking");
+        speakBrowserLite(line.text);
+        window.setTimeout(() => {
+          if (browserLiteRef.current) setCallState("listening");
+        }, Math.min(12_000, 800 + line.text.length * 45));
+      }
       return;
     }
     if (line.role === "system") return;
@@ -266,12 +288,22 @@ export function SessionPage() {
     setMicLive(false);
   };
 
+  const stopLiteListen = () => {
+    liteListenRef.current?.stop();
+    liteListenRef.current = null;
+    browserLiteRef.current = false;
+    setBrowserLite(false);
+    stopBrowserSpeak();
+  };
+
   const stopPlayback = () => {
     playerRef.current?.stop();
+    stopBrowserSpeak();
   };
 
   const forceClearLocal = () => {
     stopMic();
+    stopLiteListen();
     stopPlayback();
     setVoiceStarting(false);
     indexingRef.current = false;
@@ -475,9 +507,10 @@ export function SessionPage() {
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [transcript, partial, historyOpen]);
 
-  const status = statusLabel(callState, voiceStarting, wsStatus);
+  const status = statusLabel(callState, voiceStarting, wsStatus, browserLite);
   const canCall = Boolean(repo?.repoId) && wsStatus === "open";
   const liveActive =
+    browserLite ||
     voiceStarting ||
     callState === "listening" ||
     callState === "speaking" ||
@@ -521,6 +554,7 @@ export function SessionPage() {
     setPartial("");
     try {
       stopMic();
+      stopLiteListen();
       stopPlayback();
       await playerRef.current?.unlock();
       const mic = await startMicPcm((pcm) => {
@@ -552,7 +586,76 @@ export function SessionPage() {
     }
   }
 
+  function startBrowserLite() {
+    if (!repo?.repoId) return;
+    if (!canCall && !inCoyote(voiceCoyoteRef)) return;
+    if (liveActive) return;
+    if (!browserLiteSupported()) {
+      setError("Browser lite needs Chrome desktop Web Speech support.");
+      return;
+    }
+    setError(null);
+    setDegradeHint(
+      "Browser lite demo — Web Speech in the browser; not held to the hosted voice SLA.",
+    );
+    stopMic();
+    stopLiteListen();
+    stopPlayback();
+    setPartial("");
+    setCallState("listening");
+    browserLiteRef.current = true;
+    setBrowserLite(true);
+    const handle = startBrowserListen({
+      onPartial: setPartial,
+      onFinal(text) {
+        setPartial("");
+        setCallState("thinking");
+        pendingUserRef.current = text;
+        turnToolsRef.current = [];
+        turnCitesRef.current = [];
+        setTranscript((prev) => [
+          ...prev,
+          { id: crypto.randomUUID(), role: "user", text, pending: true },
+        ]);
+        try {
+          sessionRef.current?.send({
+            type: "text_message",
+            text,
+            repoId: repo.repoId,
+          });
+        } catch {
+          pendingUserRef.current = null;
+          setError("Send failed.");
+          setCallState("listening");
+        }
+      },
+      onError(message) {
+        setError(message);
+      },
+    });
+    if (!handle) {
+      browserLiteRef.current = false;
+      setBrowserLite(false);
+      setCallState("idle");
+      return;
+    }
+    liteListenRef.current = handle;
+    showToast("Lite mode");
+    triggerImpact();
+  }
+
   function pauseVoice() {
+    if (browserLite) {
+      stopBrowserSpeak();
+      if (callState === "speaking") {
+        setCallState("listening");
+        return;
+      }
+      forceClearLocal();
+      setCallState("idle");
+      setPartial("");
+      return;
+    }
     if (callState === "speaking") {
       stopPlayback();
       armCoyote(bargeCoyoteRef);
@@ -737,6 +840,7 @@ export function SessionPage() {
             <p className="truncate text-[13px] font-semibold tracking-[-0.02em] text-ink">
               {status}
               {micLive ? " · mic" : ""}
+              {browserLite ? " · demo" : ""}
             </p>
             <p
               className={cn(
@@ -751,21 +855,42 @@ export function SessionPage() {
 
           <div className="flex items-center gap-1.5">
             {!liveActive ? (
-              <button
-                type="button"
-                disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
-                onClick={() => void startVoice()}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-fog",
-                  "cursor-pointer outline-none transition-transform active:scale-[0.98]",
-                  "disabled:pointer-events-none disabled:opacity-40",
-                  "focus-visible:ring-2 focus-visible:ring-ink/20",
-                )}
-                aria-label="Start voice"
-              >
-                <Play className="size-3.5" aria-hidden />
-                Start
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
+                  onClick={() => void startVoice()}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-fog",
+                    "cursor-pointer outline-none transition-transform active:scale-[0.98]",
+                    "disabled:pointer-events-none disabled:opacity-40",
+                    "focus-visible:ring-2 focus-visible:ring-ink/20",
+                  )}
+                  aria-label="Start voice"
+                >
+                  <Play className="size-3.5" aria-hidden />
+                  Start
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    (!canCall && !inCoyote(voiceCoyoteRef)) ||
+                    busy ||
+                    !browserLiteSupported()
+                  }
+                  onClick={startBrowserLite}
+                  title="Zero-key Web Speech demo — not the hosted SLA path"
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold text-ink",
+                    "cursor-pointer outline-none transition-colors hover:bg-accent-soft active:scale-[0.98]",
+                    "disabled:pointer-events-none disabled:opacity-40",
+                    "focus-visible:ring-2 focus-visible:ring-ink/20",
+                  )}
+                  aria-label="Start browser lite voice demo"
+                >
+                  Lite
+                </button>
+              </>
             ) : (
               <button
                 type="button"

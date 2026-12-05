@@ -137,7 +137,7 @@ The **800 ms p50** SLA applies only to measured hosted Deepgram→Cartesia unles
 | **P2** | Voice BYOK pack (e.g. OpenAI STT + OpenAI TTS; keep Piper) | ✅ OpenAI Whisper STT + OpenAI TTS via `OPENAI_API_KEY`; mix with Deepgram/Cartesia/Piper |
 | **P3** | Sarvam adapters (LLM first; STT/TTS if APIs fit) | ✅ Sarvam LLM (`/v2/chat/completions`) + Saaras STT + Bulbul TTS via `SARVAM_API_KEY` |
 | **P4** | Local pack: Ollama + Whisper + Piper on the user machine | ✅ Documented offline path — see §8c |
-| **P5** | Optional browser lite (Web Speech / WebLLM) | Zero-key demo; clearly non-SLA |
+| **P5** | Optional browser lite (Web Speech / WebLLM) | ✅ Session **Lite** button — Web Speech STT + speechSynthesis TTS; labeled non-SLA |
 
 ### Env shape (land with each phase)
 
@@ -289,5 +289,6 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 - [x] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
 - [x] Sarvam (or equivalent regional) BYOK for at least LLM  
 - [x] Documented local sidecar path (Ollama + Whisper + Piper)  
+- [x] Optional browser lite demo (Web Speech) clearly labeled non-SLA  
 
 

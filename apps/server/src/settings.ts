@@ -10,10 +10,13 @@ const ENV_KEY_MAP: Record<string, keyof typeof env> = {
   groqApiKey: "groqApiKey",
   openaiApiKey: "openaiApiKey",
   anthropicApiKey: "anthropicApiKey",
+  geminiApiKey: "geminiApiKey",
   llmApiKey: "llmApiKey",
   deepgramApiKey: "deepgramApiKey",
   cartesiaApiKey: "cartesiaApiKey",
   sarvamApiKey: "sarvamApiKey",
+  assemblyAiApiKey: "assemblyAiApiKey",
+  elevenLabsApiKey: "elevenLabsApiKey",
   llmProvider: "llmProvider",
   llmModel: "llmModel",
   llmBaseUrl: "llmBaseUrl",
@@ -30,6 +33,8 @@ const ENV_KEY_MAP: Record<string, keyof typeof env> = {
   sarvamTtsModel: "sarvamTtsModel",
   sarvamTtsSpeaker: "sarvamTtsSpeaker",
   sarvamLanguageCode: "sarvamLanguageCode",
+  elevenLabsVoiceId: "elevenLabsVoiceId",
+  elevenLabsModelId: "elevenLabsModelId",
   whisperUrl: "whisperUrl",
   piperUrl: "piperUrl",
   voiceDailyBudgetUsd: "voiceDailyBudgetUsd",
@@ -43,10 +48,13 @@ const SECRET_KEYS = new Set([
   "groqApiKey",
   "openaiApiKey",
   "anthropicApiKey",
+  "geminiApiKey",
   "llmApiKey",
   "deepgramApiKey",
   "cartesiaApiKey",
   "sarvamApiKey",
+  "assemblyAiApiKey",
+  "elevenLabsApiKey",
 ]);
 
 const PROCESS_ENV_NAME: Record<string, string> = {
@@ -54,10 +62,13 @@ const PROCESS_ENV_NAME: Record<string, string> = {
   groqApiKey: "GROQ_API_KEY",
   openaiApiKey: "OPENAI_API_KEY",
   anthropicApiKey: "ANTHROPIC_API_KEY",
+  geminiApiKey: "GEMINI_API_KEY",
   llmApiKey: "LLM_API_KEY",
   deepgramApiKey: "DEEPGRAM_API_KEY",
   cartesiaApiKey: "CARTESIA_API_KEY",
   sarvamApiKey: "SARVAM_API_KEY",
+  assemblyAiApiKey: "ASSEMBLYAI_API_KEY",
+  elevenLabsApiKey: "ELEVENLABS_API_KEY",
 };
 
 function settingsPath(): string {
@@ -66,8 +77,7 @@ function settingsPath(): string {
 
 function maskSecret(value: string): { set: boolean; hint?: string } {
   if (!value) return { set: false };
-  const hint =
-    value.length <= 4 ? "••••" : `…${value.slice(-4)}`;
+  const hint = value.length <= 4 ? "••••" : `…${value.slice(-4)}`;
   return { set: true, hint };
 }
 
@@ -83,7 +93,11 @@ function applyToEnv(stored: StoredSettings): void {
       continue;
     }
     const str = raw == null ? "" : String(raw);
-    if (envKey === "llmProvider" || envKey === "sttProvider" || envKey === "ttsProvider") {
+    if (
+      envKey === "llmProvider" ||
+      envKey === "sttProvider" ||
+      envKey === "ttsProvider"
+    ) {
       (env as Record<string, string | number>)[envKey] = str.toLowerCase();
     } else {
       (env as Record<string, string | number>)[envKey] = str;
@@ -123,10 +137,13 @@ export function getSettingsView(): SettingsView {
       groqApiKey: maskSecret(env.groqApiKey),
       openaiApiKey: maskSecret(env.openaiApiKey),
       anthropicApiKey: maskSecret(env.anthropicApiKey),
+      geminiApiKey: maskSecret(env.geminiApiKey),
       llmApiKey: maskSecret(env.llmApiKey),
       deepgramApiKey: maskSecret(env.deepgramApiKey),
       cartesiaApiKey: maskSecret(env.cartesiaApiKey),
       sarvamApiKey: maskSecret(env.sarvamApiKey),
+      assemblyAiApiKey: maskSecret(env.assemblyAiApiKey),
+      elevenLabsApiKey: maskSecret(env.elevenLabsApiKey),
     },
     values: {
       llmProvider: env.llmProvider,
@@ -145,6 +162,8 @@ export function getSettingsView(): SettingsView {
       sarvamTtsModel: env.sarvamTtsModel,
       sarvamTtsSpeaker: env.sarvamTtsSpeaker,
       sarvamLanguageCode: env.sarvamLanguageCode,
+      elevenLabsVoiceId: env.elevenLabsVoiceId,
+      elevenLabsModelId: env.elevenLabsModelId,
       whisperUrl: env.whisperUrl,
       piperUrl: env.piperUrl,
       voiceDailyBudgetUsd: env.voiceDailyBudgetUsd,
@@ -165,7 +184,6 @@ export async function updateSettings(
     if (!(key in ENV_KEY_MAP)) continue;
 
     if (SECRET_KEYS.has(key)) {
-      // omit → keep; "" → clear overlay (fall back to process env); non-empty → replace
       if (value === "") {
         delete stored[key];
         const envKey = ENV_KEY_MAP[key]!;

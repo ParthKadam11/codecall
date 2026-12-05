@@ -12,18 +12,26 @@ export type SttProviderId =
   | "deepgram"
   | "openai"
   | "sarvam"
+  | "assemblyai"
   | "whisper-http"
+  | "browser-lite"
   | "stub-stt";
 export type TtsProviderId =
   | "cartesia"
   | "openai"
   | "sarvam"
+  | "elevenlabs"
   | "piper-http"
+  | "browser-lite"
   | "stub-tts";
 export type LlmProviderId =
   | "groq"
   | "openai_compatible"
   | "openai"
+  | "openrouter"
+  | "ollama"
+  | "anthropic"
+  | "gemini"
   | "sarvam"
   | "stub-llm";
 

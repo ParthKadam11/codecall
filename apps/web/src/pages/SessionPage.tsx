@@ -428,6 +428,10 @@ export function SessionPage() {
     client.connect();
   };
 
+  function isBrowserLiteId(id?: string) {
+    return (id ?? "").toLowerCase().replace(/_/g, "-") === "browser-lite";
+  }
+
   function changeProviders(patch: { stt?: string; tts?: string; llm?: string }) {
     const next = {
       stt: patch.stt ?? providerSel?.stt ?? "",
@@ -437,7 +441,11 @@ export function SessionPage() {
     storeProviders(next);
     try {
       sessionRef.current?.send({ type: "set_providers", ...patch });
-      showToast("Providers updated");
+      if (isBrowserLiteId(next.stt) || isBrowserLiteId(next.tts)) {
+        showToast("Browser lite — Start uses Web Speech");
+      } else {
+        showToast("Providers updated");
+      }
     } catch {
       setError("Could not update providers (reconnect).");
     }
@@ -560,6 +568,13 @@ export function SessionPage() {
     if (!repo?.repoId) return;
     if (!canCall && !inCoyote(voiceCoyoteRef)) return;
     if (liveActive) return;
+    if (
+      isBrowserLiteId(providerSel?.stt) ||
+      isBrowserLiteId(providerSel?.tts)
+    ) {
+      startBrowserLite();
+      return;
+    }
     setError(null);
     setVoiceStarting(true);
     setCallState("listening");

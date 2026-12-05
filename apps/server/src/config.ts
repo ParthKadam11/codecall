@@ -26,6 +26,7 @@ export const env = {
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
+  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
   sarvamApiKey: process.env.SARVAM_API_KEY ?? "",
   sarvamBaseUrl: process.env.SARVAM_BASE_URL ?? "",
   sarvamLlmModel:
@@ -41,9 +42,9 @@ export const env = {
   llmBaseUrl: process.env.LLM_BASE_URL ?? "",
   /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */
   llmApiKey: process.env.LLM_API_KEY ?? "",
-  /** auto | deepgram | openai | whisper_http | stub */
+  /** auto | deepgram | openai | assemblyai | whisper_http | browser_lite | stub */
   sttProvider: (process.env.STT_PROVIDER ?? "auto").toLowerCase(),
-  /** auto | cartesia | openai | piper_http | stub */
+  /** auto | cartesia | openai | elevenlabs | piper_http | browser_lite | stub */
   ttsProvider: (process.env.TTS_PROVIDER ?? "auto").toLowerCase(),
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
@@ -53,9 +54,21 @@ export const env = {
   openaiTtsVoice: process.env.OPENAI_TTS_VOICE ?? "alloy",
   /** Optional override for OpenAI audio APIs (defaults to api.openai.com/v1) */
   openaiBaseUrl: process.env.OPENAI_BASE_URL ?? "",
+  assemblyAiApiKey: process.env.ASSEMBLYAI_API_KEY ?? "",
+  elevenLabsApiKey: process.env.ELEVENLABS_API_KEY ?? "",
+  elevenLabsVoiceId: process.env.ELEVENLABS_VOICE_ID ?? "21m00Tcm4TlvDq8ikWAM",
+  elevenLabsModelId: process.env.ELEVENLABS_MODEL_ID ?? "eleven_turbo_v2_5",
   whisperUrl: process.env.WHISPER_URL ?? "",
   piperUrl: process.env.PIPER_URL ?? "",
 };
+
+export function openRouterKey(): string {
+  return env.llmApiKey || env.openaiApiKey;
+}
+
+export function geminiKey(): string {
+  return env.geminiApiKey || env.llmApiKey;
+}
 
 export function openaiVoiceKey(): string {
   return env.llmApiKey || env.openaiApiKey;
@@ -69,6 +82,11 @@ export function voiceProvidersConfigured(): {
   return {
     hosted: Boolean(env.deepgramApiKey && env.cartesiaApiKey),
     fallback: Boolean(env.whisperUrl && env.piperUrl),
-    byokVoice: Boolean(openaiVoiceKey() || env.sarvamApiKey),
+    byokVoice: Boolean(
+      openaiVoiceKey() ||
+        env.sarvamApiKey ||
+        env.assemblyAiApiKey ||
+        env.elevenLabsApiKey,
+    ),
   };
 }

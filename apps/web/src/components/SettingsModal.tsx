@@ -13,6 +13,7 @@ import { cn } from "../lib/cn";
 import {
   CARTESIA_MODELS,
   defaultLlmModel,
+  ELEVENLABS_MODELS,
   LLM_PROVIDER_OPTIONS,
   llmModelsForProvider,
   OPENAI_TTS_MODELS,
@@ -143,26 +144,36 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     llmProvider === "openai" ||
     sttProvider === "openai" ||
     ttsProvider === "openai";
-  const needsLlmCompatKey = llmProvider === "openai_compatible";
+  const needsOpenRouterKey = llmProvider === "openrouter";
+  const needsLlmCompatKey =
+    llmProvider === "openai_compatible" || llmProvider === "openrouter";
   const needsLlmBaseUrl = llmProvider === "openai_compatible";
+  const needsAnthropicKey = llmProvider === "anthropic";
+  const needsGeminiKey = llmProvider === "gemini";
   const needsSarvamKey =
     llmProvider === "sarvam" ||
     sttProvider === "sarvam" ||
     ttsProvider === "sarvam";
   const needsDeepgramKey = sttProvider === "deepgram";
+  const needsAssemblyAiKey = sttProvider === "assemblyai";
   const needsCartesiaKey = ttsProvider === "cartesia";
+  const needsElevenLabsKey = ttsProvider === "elevenlabs";
   const needsWhisperUrl = sttProvider === "whisper_http";
   const needsPiperUrl = ttsProvider === "piper_http";
+  const showBrowserLiteHint =
+    sttProvider === "browser_lite" || ttsProvider === "browser_lite";
   const showCartesiaDetails =
     ttsProvider === "cartesia" || ttsProvider === "auto";
   const showOpenAiVoiceDetails =
     sttProvider === "openai" ||
     ttsProvider === "openai" ||
     llmProvider === "openai";
+  const showElevenLabsDetails = needsElevenLabsKey || ttsProvider === "auto";
   const showSarvamDetails = needsSarvamKey;
   const showLocalUrls =
     needsWhisperUrl ||
     needsPiperUrl ||
+    llmProvider === "ollama" ||
     sttProvider === "auto" ||
     ttsProvider === "auto";
 
@@ -203,6 +214,10 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           sarvamTtsSpeaker:
             v.values.sarvamTtsSpeaker || "simran_en_customer",
           sarvamLanguageCode: v.values.sarvamLanguageCode || "en-IN",
+          elevenLabsVoiceId:
+            v.values.elevenLabsVoiceId || "21m00Tcm4TlvDq8ikWAM",
+          elevenLabsModelId:
+            v.values.elevenLabsModelId || "eleven_turbo_v2_5",
           whisperUrl: v.values.whisperUrl,
           piperUrl: v.values.piperUrl,
           voiceDailyBudgetUsd: String(v.values.voiceDailyBudgetUsd),
@@ -269,14 +284,37 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       const hasLlmKey = !secretNeeded(view, secrets, "llmApiKey");
       if (!hasLlmKey) return "OpenAI API key is required.";
     }
+    if (
+      needsOpenRouterKey &&
+      secretNeeded(view, secrets, "llmApiKey") &&
+      secretNeeded(view, secrets, "openaiApiKey")
+    ) {
+      return "OpenRouter needs LLM API key or OpenAI API key.";
+    }
+    if (needsAnthropicKey && secretNeeded(view, secrets, "anthropicApiKey")) {
+      return "Anthropic API key is required.";
+    }
+    if (
+      needsGeminiKey &&
+      secretNeeded(view, secrets, "geminiApiKey") &&
+      secretNeeded(view, secrets, "llmApiKey")
+    ) {
+      return "Gemini API key is required.";
+    }
     if (needsSarvamKey && secretNeeded(view, secrets, "sarvamApiKey")) {
       return "Sarvam API key is required.";
     }
     if (needsDeepgramKey && secretNeeded(view, secrets, "deepgramApiKey")) {
       return "Deepgram API key is required.";
     }
+    if (needsAssemblyAiKey && secretNeeded(view, secrets, "assemblyAiApiKey")) {
+      return "AssemblyAI API key is required.";
+    }
     if (needsCartesiaKey && secretNeeded(view, secrets, "cartesiaApiKey")) {
       return "Cartesia API key is required.";
+    }
+    if (needsElevenLabsKey && secretNeeded(view, secrets, "elevenLabsApiKey")) {
+      return "ElevenLabs API key is required.";
     }
     if (needsWhisperUrl && !(values.whisperUrl ?? "").trim()) {
       return "Whisper URL is required.";
@@ -324,6 +362,8 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         "sarvamTtsModel",
         "sarvamTtsSpeaker",
         "sarvamLanguageCode",
+        "elevenLabsVoiceId",
+        "elevenLabsModelId",
         "whisperUrl",
         "piperUrl",
       ] as const;
@@ -554,7 +594,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                         id="llmBaseUrl"
                         label="LLM base URL"
                         required
-                        hint="Ollama / OpenRouter / LM Studio"
+                        hint="LM Studio / Together / custom OpenAI-compatible"
                       >
                         <Input
                           id="llmBaseUrl"
@@ -563,10 +603,33 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           onChange={(e) =>
                             setValue("llmBaseUrl", e.target.value)
                           }
+                          placeholder="http://127.0.0.1:1234/v1"
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    ) : null}
+                    {llmProvider === "ollama" ? (
+                      <Field
+                        id="llmBaseUrl"
+                        label="Ollama base URL"
+                        hint="Defaults to http://127.0.0.1:11434/v1 if blank"
+                      >
+                        <Input
+                          id="llmBaseUrl"
+                          value={values.llmBaseUrl ?? ""}
+                          onChange={(e) =>
+                            setValue("llmBaseUrl", e.target.value)
+                          }
                           placeholder="http://127.0.0.1:11434/v1"
                           className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
                         />
                       </Field>
+                    ) : null}
+                    {llmProvider === "openrouter" ? (
+                      <p className="text-[12px] font-medium text-mute sm:col-span-2">
+                        OpenRouter preset uses https://openrouter.ai/api/v1 —
+                        set an LLM API key (or OpenAI key).
+                      </p>
                     ) : null}
                     <Field id="sttProvider" label="STT provider" required>
                       <SelectInput
@@ -606,7 +669,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           true,
                         )
                       : null}
-                    {needsOpenAiKey || needsLlmCompatKey
+                    {needsOpenAiKey || needsOpenRouterKey || needsLlmCompatKey
                       ? secretField(
                           "openaiApiKey",
                           "OpenAI API key",
@@ -614,12 +677,31 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           needsOpenAiKey,
                         )
                       : null}
-                    {needsLlmCompatKey
+                    {needsLlmCompatKey || needsOpenRouterKey || needsGeminiKey
                       ? secretField(
                           "llmApiKey",
-                          "LLM API key (compat)",
-                          "Optional override",
-                          false,
+                          "LLM API key",
+                          needsOpenRouterKey
+                            ? "OpenRouter key"
+                            : "Optional override",
+                          needsOpenRouterKey &&
+                            secretNeeded(view, secrets, "openaiApiKey"),
+                        )
+                      : null}
+                    {needsAnthropicKey
+                      ? secretField(
+                          "anthropicApiKey",
+                          "Anthropic API key",
+                          "sk-ant-…",
+                          true,
+                        )
+                      : null}
+                    {needsGeminiKey
+                      ? secretField(
+                          "geminiApiKey",
+                          "Gemini API key",
+                          "AIza…",
+                          secretNeeded(view, secrets, "llmApiKey"),
                         )
                       : null}
                     {needsDeepgramKey
@@ -630,11 +712,27 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           true,
                         )
                       : null}
+                    {needsAssemblyAiKey
+                      ? secretField(
+                          "assemblyAiApiKey",
+                          "AssemblyAI API key",
+                          "AssemblyAI",
+                          true,
+                        )
+                      : null}
                     {needsCartesiaKey
                       ? secretField(
                           "cartesiaApiKey",
                           "Cartesia API key",
                           "Hosted TTS",
+                          true,
+                        )
+                      : null}
+                    {needsElevenLabsKey
+                      ? secretField(
+                          "elevenLabsApiKey",
+                          "ElevenLabs API key",
+                          "xi-…",
                           true,
                         )
                       : null}
@@ -652,14 +750,29 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                       "Optional, higher rate limits",
                       false,
                     )}
-                    {secretField(
-                      "anthropicApiKey",
-                      "Anthropic API key",
-                      "Reserved",
-                      false,
-                    )}
+                    {!needsAnthropicKey
+                      ? secretField(
+                          "anthropicApiKey",
+                          "Anthropic API key",
+                          "Optional / unused unless provider=anthropic",
+                          false,
+                        )
+                      : null}
                   </div>
                 </section>
+
+                {showBrowserLiteHint ? (
+                  <section className="space-y-2 rounded-[16px] border border-rule/50 bg-elevated/50 px-3 py-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      Browser lite
+                    </h3>
+                    <p className="text-[12px] font-medium text-mute">
+                      Web Speech runs in the browser (Chrome desktop). Not held
+                      to the hosted voice SLA. Session Start / Lite uses this
+                      path when STT or TTS is Browser lite.
+                    </p>
+                  </section>
+                ) : null}
 
                 {showCartesiaDetails ? (
                   <section className="space-y-3">
@@ -693,6 +806,50 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           value={values.cartesiaVoiceId ?? ""}
                           onChange={(e) =>
                             setValue("cartesiaVoiceId", e.target.value)
+                          }
+                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                        />
+                      </Field>
+                    </div>
+                  </section>
+                ) : null}
+
+                {showElevenLabsDetails ? (
+                  <section className="space-y-3">
+                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                      ElevenLabs
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        id="elevenLabsModelId"
+                        label="ElevenLabs model"
+                        required={needsElevenLabsKey}
+                      >
+                        <SelectInput
+                          id="elevenLabsModelId"
+                          value={
+                            values.elevenLabsModelId ?? "eleven_turbo_v2_5"
+                          }
+                          required={needsElevenLabsKey}
+                          onChange={(v) => setValue("elevenLabsModelId", v)}
+                          options={withCurrentOption(
+                            ELEVENLABS_MODELS,
+                            values.elevenLabsModelId,
+                          )}
+                        />
+                      </Field>
+                      <Field
+                        id="elevenLabsVoiceId"
+                        label="ElevenLabs voice ID"
+                        required={needsElevenLabsKey}
+                        hint="Default Rachel voice id"
+                      >
+                        <Input
+                          id="elevenLabsVoiceId"
+                          required={needsElevenLabsKey}
+                          value={values.elevenLabsVoiceId ?? ""}
+                          onChange={(e) =>
+                            setValue("elevenLabsVoiceId", e.target.value)
                           }
                           className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
                         />

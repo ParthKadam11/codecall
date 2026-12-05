@@ -3,9 +3,22 @@ import type {
   ProviderSelection,
   VoicePath,
 } from "@codecall/shared";
-import { env, openaiVoiceKey, voiceProvidersConfigured } from "../config.js";
+import {
+  env,
+  geminiKey,
+  openaiVoiceKey,
+  openRouterKey,
+  voiceProvidersConfigured,
+} from "../config.js";
+import { AnthropicLlmProvider } from "./anthropic.js";
+import { AssemblyAiSttProvider } from "./assemblyai.js";
+import {
+  BrowserLiteSttProvider,
+  BrowserLiteTtsProvider,
+} from "./browserLiteStub.js";
 import { CartesiaTtsProvider } from "./cartesia.js";
 import { DeepgramSttProvider } from "./deepgram.js";
+import { ElevenLabsTtsProvider } from "./elevenlabs.js";
 import { GroqLlmProvider } from "./groq.js";
 import { OpenAiCompatibleLlmProvider } from "./openaiCompatible.js";
 import { OpenAiTtsProvider } from "./openaiTts.js";
@@ -28,6 +41,11 @@ export type ProviderBundle = ProviderSelection & {
   llmProvider: LlmProvider;
 };
 
+const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
+const OLLAMA_BASE = "http://127.0.0.1:11434/v1";
+const GEMINI_OPENAI_BASE =
+  "https://generativelanguage.googleapis.com/v1beta/openai";
+
 function isLocalBaseUrl(url: string): boolean {
   try {
     const u = new URL(url);
@@ -46,16 +64,27 @@ function normalizeId(id: string): string {
   return id.trim().toLowerCase().replace(/_/g, "-");
 }
 
-function resolveOpenAiCompatible(name: string, defaultBase: string): LlmProvider {
+function resolveOpenAiCompatible(
+  name: string,
+  defaultBase: string,
+  apiKey?: string,
+  defaultModel?: string,
+): LlmProvider {
   const baseUrl = env.llmBaseUrl || defaultBase;
-  const apiKey =
-    env.llmApiKey || env.openaiApiKey || env.groqApiKey || "local";
+  const key =
+    apiKey ||
+    env.llmApiKey ||
+    env.openaiApiKey ||
+    env.groqApiKey ||
+    "local";
   const model =
-    env.llmModel || (name === "openai" ? "gpt-4o-mini" : "llama3.2");
+    env.llmModel ||
+    defaultModel ||
+    (name === "openai" ? "gpt-4o-mini" : "llama3.2");
   return new OpenAiCompatibleLlmProvider({
     name,
     baseUrl,
-    apiKey,
+    apiKey: key,
     model,
   });
 }
@@ -63,6 +92,12 @@ function resolveOpenAiCompatible(name: string, defaultBase: string): LlmProvider
 function makeDeepgram(): SttProvider | null {
   return env.deepgramApiKey
     ? new DeepgramSttProvider(env.deepgramApiKey)
+    : null;
+}
+
+function makeAssemblyAi(): SttProvider | null {
+  return env.assemblyAiApiKey
+    ? new AssemblyAiSttProvider(env.assemblyAiApiKey)
     : null;
 }
 
@@ -99,6 +134,14 @@ function makeOpenAiTts(): TtsProvider | null {
   });
 }
 
+function makeElevenLabs(): TtsProvider | null {
+  if (!env.elevenLabsApiKey) return null;
+  return new ElevenLabsTtsProvider(env.elevenLabsApiKey, {
+    voiceId: env.elevenLabsVoiceId,
+    modelId: env.elevenLabsModelId,
+  });
+}
+
 function makePiper(): TtsProvider | null {
   return env.piperUrl ? new PiperTtsProvider(env.piperUrl) : null;
 }
@@ -117,6 +160,52 @@ function makeOpenAiCompatible(): LlmProvider | null {
 function makeOpenAi(): LlmProvider | null {
   if (!env.llmApiKey && !env.openaiApiKey && !env.llmBaseUrl) return null;
   return resolveOpenAiCompatible("openai", "https://api.openai.com/v1");
+}
+
+function makeOpenRouter(): LlmProvider | null {
+  const key = openRouterKey();
+  if (!key) return null;
+  return new OpenAiCompatibleLlmProvider({
+    name: "openrouter",
+    baseUrl: OPENROUTER_BASE,
+    apiKey: key,
+    model: env.llmModel || "openai/gpt-4o-mini",
+    extraHeaders: {
+      "HTTP-Referer": "https://codecall.app",
+      "X-Title": "CodeCall",
+    },
+  });
+}
+
+function makeOllama(): LlmProvider | null {
+  const base = env.llmBaseUrl && isLocalBaseUrl(env.llmBaseUrl)
+    ? env.llmBaseUrl
+    : OLLAMA_BASE;
+  return new OpenAiCompatibleLlmProvider({
+    name: "ollama",
+    baseUrl: base,
+    apiKey: env.llmApiKey || "ollama",
+    model: env.llmModel || "llama3.2",
+  });
+}
+
+function makeAnthropic(): LlmProvider | null {
+  if (!env.anthropicApiKey) return null;
+  return new AnthropicLlmProvider(
+    env.anthropicApiKey,
+    env.llmModel || "claude-sonnet-4-5",
+  );
+}
+
+function makeGemini(): LlmProvider | null {
+  const key = geminiKey();
+  if (!key) return null;
+  return new OpenAiCompatibleLlmProvider({
+    name: "gemini",
+    baseUrl: GEMINI_OPENAI_BASE,
+    apiKey: key,
+    model: env.llmModel || "gemini-2.0-flash",
+  });
 }
 
 function makeSarvamLlm(): LlmProvider | null {
@@ -166,6 +255,13 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "byok",
     },
     {
+      id: "assemblyai",
+      kind: "stt",
+      label: "AssemblyAI",
+      available: Boolean(env.assemblyAiApiKey),
+      pathHint: "byok",
+    },
+    {
       id: "sarvam",
       kind: "stt",
       label: "Sarvam Saaras",
@@ -180,11 +276,22 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "fallback",
     },
     {
+      id: "browser-lite",
+      kind: "stt",
+      label: "Browser Web Speech (Lite)",
+      available: true,
+      pathHint: "local",
+    },
+    {
       id: "stub-stt",
       kind: "stt",
       label: "Stub STT",
       available:
-        !env.deepgramApiKey && !openaiVoiceKey() && !env.sarvamApiKey && !env.whisperUrl,
+        !env.deepgramApiKey &&
+        !openaiVoiceKey() &&
+        !env.assemblyAiApiKey &&
+        !env.sarvamApiKey &&
+        !env.whisperUrl,
       pathHint: "stub",
     },
     {
@@ -202,6 +309,13 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "byok",
     },
     {
+      id: "elevenlabs",
+      kind: "tts",
+      label: "ElevenLabs",
+      available: Boolean(env.elevenLabsApiKey),
+      pathHint: "byok",
+    },
+    {
       id: "sarvam",
       kind: "tts",
       label: "Sarvam Bulbul",
@@ -216,11 +330,22 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: "fallback",
     },
     {
+      id: "browser-lite",
+      kind: "tts",
+      label: "Browser speechSynthesis (Lite)",
+      available: true,
+      pathHint: "local",
+    },
+    {
       id: "stub-tts",
       kind: "tts",
       label: "Stub TTS",
       available:
-        !env.cartesiaApiKey && !openaiVoiceKey() && !env.sarvamApiKey && !env.piperUrl,
+        !env.cartesiaApiKey &&
+        !openaiVoiceKey() &&
+        !env.elevenLabsApiKey &&
+        !env.sarvamApiKey &&
+        !env.piperUrl,
       pathHint: "stub",
     },
     {
@@ -229,6 +354,27 @@ export function listProviderCatalog(): ProviderOption[] {
       label: "Groq",
       available: Boolean(env.groqApiKey),
       pathHint: "hosted",
+    },
+    {
+      id: "openai",
+      kind: "llm",
+      label: "OpenAI",
+      available: Boolean(env.llmApiKey || env.openaiApiKey || env.llmBaseUrl),
+      pathHint: "byok",
+    },
+    {
+      id: "openrouter",
+      kind: "llm",
+      label: "OpenRouter",
+      available: Boolean(openRouterKey()),
+      pathHint: "byok",
+    },
+    {
+      id: "ollama",
+      kind: "llm",
+      label: "Ollama (local)",
+      available: true,
+      pathHint: "local",
     },
     {
       id: "openai_compatible",
@@ -242,10 +388,17 @@ export function listProviderCatalog(): ProviderOption[] {
       pathHint: llmLocal ? "local" : "byok",
     },
     {
-      id: "openai",
+      id: "anthropic",
       kind: "llm",
-      label: "OpenAI",
-      available: Boolean(env.llmApiKey || env.openaiApiKey || env.llmBaseUrl),
+      label: "Anthropic",
+      available: Boolean(env.anthropicApiKey),
+      pathHint: "byok",
+    },
+    {
+      id: "gemini",
+      kind: "llm",
+      label: "Gemini",
+      available: Boolean(geminiKey()),
       pathHint: "byok",
     },
     {
@@ -264,6 +417,8 @@ export function listProviderCatalog(): ProviderOption[] {
         !env.llmBaseUrl &&
         !env.llmApiKey &&
         !env.openaiApiKey &&
+        !env.anthropicApiKey &&
+        !geminiKey() &&
         !env.sarvamApiKey,
       pathHint: "stub",
     },
@@ -279,6 +434,18 @@ export function resolveLlm(preferredId?: string): LlmProvider {
   if (id === "openai") {
     return makeOpenAi() ?? new StubLlmProvider();
   }
+  if (id === "openrouter") {
+    return makeOpenRouter() ?? new StubLlmProvider();
+  }
+  if (id === "ollama") {
+    return makeOllama() ?? new StubLlmProvider();
+  }
+  if (id === "anthropic") {
+    return makeAnthropic() ?? new StubLlmProvider();
+  }
+  if (id === "gemini") {
+    return makeGemini() ?? new StubLlmProvider();
+  }
   if (id === "sarvam") {
     return makeSarvamLlm() ?? new StubLlmProvider();
   }
@@ -287,13 +454,10 @@ export function resolveLlm(preferredId?: string): LlmProvider {
   }
   if (id === "groq") {
     return (
-      makeGroq() ??
-      makeOpenAiCompatible() ??
-      new StubLlmProvider()
+      makeGroq() ?? makeOpenAiCompatible() ?? new StubLlmProvider()
     );
   }
 
-  // Unknown id but base URL set → compatible.
   if (env.llmBaseUrl) {
     return resolveOpenAiCompatible(id, env.llmBaseUrl);
   }
@@ -310,20 +474,26 @@ export function resolveStt(preferredId?: string): SttProvider {
   if (id === "openai" || id === "openai-stt") {
     return makeOpenAiStt() ?? new StubSttProvider();
   }
+  if (id === "assemblyai" || id === "assembly-ai") {
+    return makeAssemblyAi() ?? new StubSttProvider();
+  }
   if (id === "sarvam") {
     return makeSarvamStt() ?? new StubSttProvider();
   }
   if (id === "whisper-http" || id === "whisper") {
     return makeWhisper() ?? new StubSttProvider();
   }
+  if (id === "browser-lite" || id === "browser") {
+    return new BrowserLiteSttProvider();
+  }
   if (id === "stub-stt" || id === "stub") {
     return new StubSttProvider();
   }
 
-  // auto — hosted → BYOK OpenAI → Sarvam → cold Whisper
   return (
     makeDeepgram() ??
     makeOpenAiStt() ??
+    makeAssemblyAi() ??
     makeSarvamStt() ??
     makeWhisper() ??
     new StubSttProvider()
@@ -340,11 +510,17 @@ export function resolveTts(preferredId?: string): TtsProvider {
   if (id === "openai" || id === "openai-tts") {
     return makeOpenAiTts() ?? new StubTtsProvider();
   }
+  if (id === "elevenlabs" || id === "eleven-labs") {
+    return makeElevenLabs() ?? new StubTtsProvider();
+  }
   if (id === "sarvam") {
     return makeSarvamTts() ?? new StubTtsProvider();
   }
   if (id === "piper-http" || id === "piper") {
     return makePiper() ?? new StubTtsProvider();
+  }
+  if (id === "browser-lite" || id === "browser") {
+    return new BrowserLiteTtsProvider();
   }
   if (id === "stub-tts" || id === "stub") {
     return new StubTtsProvider();
@@ -353,6 +529,7 @@ export function resolveTts(preferredId?: string): TtsProvider {
   return (
     makeCartesia() ??
     makeOpenAiTts() ??
+    makeElevenLabs() ??
     makeSarvamTts() ??
     makePiper() ??
     new StubTtsProvider()
@@ -364,18 +541,28 @@ function classifyPath(
   tts: TtsProvider,
   llm: LlmProvider,
 ): VoicePath {
+  if (stt.name === "browser-lite" || tts.name === "browser-lite") {
+    return "local";
+  }
+
   const llmLocal =
-    llm.name === "openai_compatible" &&
-    Boolean(env.llmBaseUrl) &&
-    isLocalBaseUrl(env.llmBaseUrl);
+    (llm.name === "openai_compatible" &&
+      Boolean(env.llmBaseUrl) &&
+      isLocalBaseUrl(env.llmBaseUrl)) ||
+    llm.name === "ollama";
   const voiceByok =
     stt.name === "openai" ||
     tts.name === "openai" ||
     stt.name === "sarvam" ||
-    tts.name === "sarvam";
+    tts.name === "sarvam" ||
+    stt.name === "assemblyai" ||
+    tts.name === "elevenlabs";
   const llmByok =
     llm.name === "openai_compatible" ||
     llm.name === "openai" ||
+    llm.name === "openrouter" ||
+    llm.name === "anthropic" ||
+    llm.name === "gemini" ||
     llm.name === "sarvam";
 
   if (llm.name === "stub-llm") return "stub";

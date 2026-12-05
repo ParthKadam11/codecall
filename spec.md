@@ -142,13 +142,17 @@ The **800 ms p50** SLA applies only to measured hosted Deepgram→Cartesia unles
 ### Env shape (land with each phase)
 
 ```text
-LLM_PROVIDER=groq|openai_compatible|sarvam|…
-LLM_BASE_URL=           # e.g. http://127.0.0.1:11434/v1 or OpenRouter
+LLM_PROVIDER=groq|openai|openrouter|ollama|openai_compatible|anthropic|gemini|sarvam|…
+LLM_BASE_URL=           # openai_compatible / optional ollama override
 LLM_API_KEY=
 LLM_MODEL=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
 
-STT_PROVIDER=deepgram|whisper_http|openai|sarvam|…
-TTS_PROVIDER=cartesia|piper_http|openai|sarvam|…
+STT_PROVIDER=deepgram|openai|assemblyai|whisper_http|sarvam|browser_lite|…
+TTS_PROVIDER=cartesia|openai|elevenlabs|piper_http|sarvam|browser_lite|…
+ASSEMBLYAI_API_KEY=
+ELEVENLABS_API_KEY=
 ```
 
 ### Agent notes
@@ -285,10 +289,12 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 ### Provider flexibility (§8b)
 
 - [x] OpenAI-compatible LLM via `LLM_BASE_URL` (Ollama / OpenRouter / etc.)  
+- [x] Explicit OpenRouter + Ollama LLM presets (plus Anthropic Messages + Gemini OpenAI-compat)  
 - [x] Ops/user can pick STT + TTS + LLM source (hosted / BYOK / local) without code edits beyond env/UI  
 - [x] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
+- [x] AssemblyAI STT + ElevenLabs TTS BYOK adapters  
 - [x] Sarvam (or equivalent regional) BYOK for at least LLM  
 - [x] Documented local sidecar path (Ollama + Whisper + Piper)  
-- [x] Optional browser lite demo (Web Speech) clearly labeled non-SLA  
+- [x] Optional browser lite demo (Web Speech) clearly labeled non-SLA — session picker + settings  
 
 

@@ -1,3 +1,8 @@
+import type {
+  ProviderOption,
+  ProviderSelection,
+  VoicePath,
+} from "@codecall/shared";
 import { env, voiceProvidersConfigured } from "../config.js";
 import { CartesiaTtsProvider } from "./cartesia.js";
 import { DeepgramSttProvider } from "./deepgram.js";
@@ -8,11 +13,10 @@ import { StubLlmProvider, StubSttProvider, StubTtsProvider } from "./stub.js";
 import type { LlmProvider, SttProvider, TtsProvider } from "./types.js";
 import { WhisperSttProvider } from "./whisper.js";
 
-export type ProviderBundle = {
-  stt: SttProvider;
-  tts: TtsProvider;
-  llm: LlmProvider;
-  path: "hosted" | "byok" | "local" | "fallback" | "stub";
+export type ProviderBundle = ProviderSelection & {
+  sttProvider: SttProvider;
+  ttsProvider: TtsProvider;
+  llmProvider: LlmProvider;
 };
 
 function isLocalBaseUrl(url: string): boolean {
@@ -29,13 +33,16 @@ function isLocalBaseUrl(url: string): boolean {
   }
 }
 
+function normalizeId(id: string): string {
+  return id.trim().toLowerCase().replace(/_/g, "-");
+}
+
 function resolveOpenAiCompatible(name: string, defaultBase: string): LlmProvider {
   const baseUrl = env.llmBaseUrl || defaultBase;
   const apiKey =
     env.llmApiKey || env.openaiApiKey || env.groqApiKey || "local";
   const model =
-    env.llmModel ||
-    (name === "openai" ? "gpt-4o-mini" : "llama3.2");
+    env.llmModel || (name === "openai" ? "gpt-4o-mini" : "llama3.2");
   return new OpenAiCompatibleLlmProvider({
     name,
     baseUrl,
@@ -44,109 +51,277 @@ function resolveOpenAiCompatible(name: string, defaultBase: string): LlmProvider
   });
 }
 
-export function resolveLlm(): LlmProvider {
-  const provider = env.llmProvider;
+function makeDeepgram(): SttProvider | null {
+  return env.deepgramApiKey
+    ? new DeepgramSttProvider(env.deepgramApiKey)
+    : null;
+}
 
-  if (provider === "openai_compatible") {
-    if (!env.llmBaseUrl) return new StubLlmProvider();
-    return resolveOpenAiCompatible("openai_compatible", env.llmBaseUrl);
+function makeWhisper(): SttProvider | null {
+  return env.whisperUrl ? new WhisperSttProvider(env.whisperUrl) : null;
+}
+
+function makeCartesia(): TtsProvider | null {
+  return env.cartesiaApiKey
+    ? new CartesiaTtsProvider(
+        env.cartesiaApiKey,
+        env.cartesiaVoiceId || undefined,
+        env.cartesiaModel,
+      )
+    : null;
+}
+
+function makePiper(): TtsProvider | null {
+  return env.piperUrl ? new PiperTtsProvider(env.piperUrl) : null;
+}
+
+function makeGroq(): LlmProvider | null {
+  return env.groqApiKey
+    ? new GroqLlmProvider(env.groqApiKey, env.llmModel)
+    : null;
+}
+
+function makeOpenAiCompatible(): LlmProvider | null {
+  if (!env.llmBaseUrl) return null;
+  return resolveOpenAiCompatible("openai_compatible", env.llmBaseUrl);
+}
+
+function makeOpenAi(): LlmProvider | null {
+  if (!env.llmApiKey && !env.openaiApiKey && !env.llmBaseUrl) return null;
+  return resolveOpenAiCompatible("openai", "https://api.openai.com/v1");
+}
+
+/** Catalog of every provider this process can offer (configured or not). */
+export function listProviderCatalog(): ProviderOption[] {
+  const llmLocal = Boolean(env.llmBaseUrl) && isLocalBaseUrl(env.llmBaseUrl);
+  return [
+    {
+      id: "deepgram",
+      kind: "stt",
+      label: "Deepgram",
+      available: Boolean(env.deepgramApiKey),
+      pathHint: "hosted",
+    },
+    {
+      id: "whisper-http",
+      kind: "stt",
+      label: "Whisper (HTTP)",
+      available: Boolean(env.whisperUrl),
+      pathHint: "fallback",
+    },
+    {
+      id: "stub-stt",
+      kind: "stt",
+      label: "Stub STT",
+      available: true,
+      pathHint: "stub",
+    },
+    {
+      id: "cartesia",
+      kind: "tts",
+      label: "Cartesia",
+      available: Boolean(env.cartesiaApiKey),
+      pathHint: "hosted",
+    },
+    {
+      id: "piper-http",
+      kind: "tts",
+      label: "Piper (HTTP)",
+      available: Boolean(env.piperUrl),
+      pathHint: "fallback",
+    },
+    {
+      id: "stub-tts",
+      kind: "tts",
+      label: "Stub TTS",
+      available: true,
+      pathHint: "stub",
+    },
+    {
+      id: "groq",
+      kind: "llm",
+      label: "Groq",
+      available: Boolean(env.groqApiKey),
+      pathHint: "hosted",
+    },
+    {
+      id: "openai_compatible",
+      kind: "llm",
+      label: env.llmBaseUrl
+        ? llmLocal
+          ? "OpenAI-compatible (local)"
+          : "OpenAI-compatible"
+        : "OpenAI-compatible",
+      available: Boolean(env.llmBaseUrl),
+      pathHint: llmLocal ? "local" : "byok",
+    },
+    {
+      id: "openai",
+      kind: "llm",
+      label: "OpenAI",
+      available: Boolean(env.llmApiKey || env.openaiApiKey || env.llmBaseUrl),
+      pathHint: "byok",
+    },
+    {
+      id: "stub-llm",
+      kind: "llm",
+      label: "Stub LLM",
+      available: true,
+      pathHint: "stub",
+    },
+  ];
+}
+
+export function resolveLlm(preferredId?: string): LlmProvider {
+  const id = normalizeId(preferredId || env.llmProvider || "groq");
+
+  if (id === "openai-compatible" || id === "openai_compatible") {
+    return makeOpenAiCompatible() ?? new StubLlmProvider();
   }
-
-  if (provider === "openai") {
-    if (!env.llmApiKey && !env.openaiApiKey && !env.llmBaseUrl) {
-      return new StubLlmProvider();
-    }
-    return resolveOpenAiCompatible(
-      "openai",
-      "https://api.openai.com/v1",
-    );
+  if (id === "openai") {
+    return makeOpenAi() ?? new StubLlmProvider();
   }
-
-  if (provider === "groq") {
-    if (env.groqApiKey) {
-      return new GroqLlmProvider(env.groqApiKey, env.llmModel);
-    }
-    // Allow pointing "groq" at a compatible mirror via LLM_BASE_URL + key.
-    if (env.llmBaseUrl) {
-      return resolveOpenAiCompatible("openai_compatible", env.llmBaseUrl);
-    }
+  if (id === "stub-llm" || id === "stub") {
     return new StubLlmProvider();
   }
+  if (id === "groq") {
+    return (
+      makeGroq() ??
+      makeOpenAiCompatible() ??
+      new StubLlmProvider()
+    );
+  }
 
-  // Unknown LLM_PROVIDER but LLM_BASE_URL set → treat as compatible.
+  // Unknown id but base URL set → compatible.
   if (env.llmBaseUrl) {
-    return resolveOpenAiCompatible(
-      provider || "openai_compatible",
-      env.llmBaseUrl,
-    );
+    return resolveOpenAiCompatible(id, env.llmBaseUrl);
   }
-
-  return new StubLlmProvider();
+  return makeGroq() ?? new StubLlmProvider();
 }
 
-export function resolveStt(): SttProvider {
-  if (env.deepgramApiKey) {
-    return new DeepgramSttProvider(env.deepgramApiKey);
+export function resolveStt(preferredId?: string): SttProvider {
+  const raw = preferredId || env.sttProvider || "auto";
+  const id = normalizeId(raw);
+
+  if (id === "deepgram") {
+    return makeDeepgram() ?? new StubSttProvider();
   }
-  if (env.whisperUrl) {
-    return new WhisperSttProvider(env.whisperUrl);
+  if (id === "whisper-http" || id === "whisper") {
+    return makeWhisper() ?? new StubSttProvider();
   }
-  return new StubSttProvider();
+  if (id === "stub-stt" || id === "stub") {
+    return new StubSttProvider();
+  }
+
+  // auto — hosted first, then cold fallback
+  return makeDeepgram() ?? makeWhisper() ?? new StubSttProvider();
 }
 
-export function resolveTts(): TtsProvider {
-  if (env.cartesiaApiKey) {
-    return new CartesiaTtsProvider(
-      env.cartesiaApiKey,
-      env.cartesiaVoiceId || undefined,
-      env.cartesiaModel,
-    );
+export function resolveTts(preferredId?: string): TtsProvider {
+  const raw = preferredId || env.ttsProvider || "auto";
+  const id = normalizeId(raw);
+
+  if (id === "cartesia") {
+    return makeCartesia() ?? new StubTtsProvider();
   }
-  if (env.piperUrl) {
-    return new PiperTtsProvider(env.piperUrl);
+  if (id === "piper-http" || id === "piper") {
+    return makePiper() ?? new StubTtsProvider();
   }
-  return new StubTtsProvider();
+  if (id === "stub-tts" || id === "stub") {
+    return new StubTtsProvider();
+  }
+
+  return makeCartesia() ?? makePiper() ?? new StubTtsProvider();
 }
 
-export function resolveProviders(): ProviderBundle {
-  const caps = voiceProvidersConfigured();
-  const llm = resolveLlm();
-  const stt = resolveStt();
-  const tts = resolveTts();
-
+function classifyPath(
+  stt: SttProvider,
+  tts: TtsProvider,
+  llm: LlmProvider,
+): VoicePath {
   const llmLocal =
-    (env.llmProvider === "openai_compatible" || Boolean(env.llmBaseUrl)) &&
+    llm.name === "openai_compatible" &&
+    Boolean(env.llmBaseUrl) &&
     isLocalBaseUrl(env.llmBaseUrl);
   const llmByok =
-    env.llmProvider === "openai_compatible" ||
-    env.llmProvider === "openai" ||
-    (Boolean(env.llmBaseUrl) && !llmLocal);
+    llm.name === "openai_compatible" || llm.name === "openai";
 
-  if (caps.hosted && stt.name === "deepgram" && tts.name === "cartesia") {
-    if (llmLocal) return { stt, tts, llm, path: "local" };
-    if (llmByok && llm.name !== "groq") return { stt, tts, llm, path: "byok" };
-    return { stt, tts, llm, path: "hosted" };
-  }
-
-  if (
-    caps.fallback &&
-    (stt.name === "whisper-http" || tts.name === "piper-http")
-  ) {
-    return { stt, tts, llm, path: llmLocal ? "local" : "fallback" };
-  }
-
-  if (stt.name === "deepgram" || tts.name === "cartesia") {
-    if (llmLocal) return { stt, tts, llm, path: "local" };
-    if (llmByok && llm.name !== "groq") return { stt, tts, llm, path: "byok" };
-    return { stt, tts, llm, path: "hosted" };
+  if (stt.name === "deepgram" && tts.name === "cartesia") {
+    if (llmLocal) return "local";
+    if (llmByok) return "byok";
+    if (llm.name === "groq") return "hosted";
+    return "hosted";
   }
 
   if (stt.name === "whisper-http" || tts.name === "piper-http") {
-    return { stt, tts, llm, path: llmLocal ? "local" : "fallback" };
+    return llmLocal ? "local" : "fallback";
   }
 
-  if (llmLocal) return { stt, tts, llm, path: "local" };
-  if (llm.name !== "stub" && llmByok) return { stt, tts, llm, path: "byok" };
+  if (stt.name === "deepgram" || tts.name === "cartesia") {
+    if (llmLocal) return "local";
+    if (llmByok) return "byok";
+    return "hosted";
+  }
 
-  return { stt, tts, llm, path: "stub" };
+  if (llmLocal) return "local";
+  if (llmByok) return "byok";
+  if (
+    llm.name === "stub-llm" &&
+    stt.name.startsWith("stub") &&
+    tts.name.startsWith("stub")
+  ) {
+    return "stub";
+  }
+  return "stub";
+}
+
+export function resolveProviders(overrides?: {
+  stt?: string;
+  tts?: string;
+  llm?: string;
+}): ProviderBundle {
+  const sttProvider = resolveStt(overrides?.stt);
+  const ttsProvider = resolveTts(overrides?.tts);
+  const llmProvider = resolveLlm(overrides?.llm);
+  const path = classifyPath(sttProvider, ttsProvider, llmProvider);
+
+  return {
+    stt: sttProvider.name,
+    tts: ttsProvider.name,
+    llm: llmProvider.name,
+    path,
+    llmModel: env.llmModel,
+    sttProvider,
+    ttsProvider,
+    llmProvider,
+  };
+}
+
+export function providersSnapshot(overrides?: {
+  stt?: string;
+  tts?: string;
+  llm?: string;
+}): {
+  selection: ProviderSelection;
+  available: ProviderOption[];
+  envDefaults: { stt: string; tts: string; llm: string };
+  caps: ReturnType<typeof voiceProvidersConfigured>;
+} {
+  const bundle = resolveProviders(overrides);
+  return {
+    selection: {
+      stt: bundle.stt,
+      tts: bundle.tts,
+      llm: bundle.llm,
+      path: bundle.path,
+      llmModel: bundle.llmModel,
+    },
+    available: listProviderCatalog(),
+    envDefaults: {
+      stt: env.sttProvider || "auto",
+      tts: env.ttsProvider || "auto",
+      llm: env.llmProvider || "groq",
+    },
+    caps: voiceProvidersConfigured(),
+  };
 }

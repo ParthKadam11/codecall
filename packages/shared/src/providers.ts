@@ -3,7 +3,34 @@
  * Kept in shared so the web app can document capability flags without importing server code.
  */
 
-export type VoicePath = "hosted" | "byok" | "local" | "fallback";
+export type VoicePath = "hosted" | "byok" | "local" | "fallback" | "stub";
+
+export type ProviderKind = "stt" | "tts" | "llm";
+
+/** Stable ids used in env, /health, and set_providers. */
+export type SttProviderId = "deepgram" | "whisper-http" | "stub-stt";
+export type TtsProviderId = "cartesia" | "piper-http" | "stub-tts";
+export type LlmProviderId =
+  | "groq"
+  | "openai_compatible"
+  | "openai"
+  | "stub-llm";
+
+export type ProviderOption = {
+  id: string;
+  kind: ProviderKind;
+  label: string;
+  available: boolean;
+  pathHint?: VoicePath;
+};
+
+export type ProviderSelection = {
+  stt: string;
+  tts: string;
+  llm: string;
+  path: VoicePath;
+  llmModel?: string;
+};
 
 export interface SttPartial {
   text: string;

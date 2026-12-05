@@ -4,14 +4,41 @@ import type { WebSocket } from "ws";
 import { budget } from "../budget.js";
 import { env } from "../config.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
-import { resolveLlm, resolveStt, resolveTts } from "../providers/router.js";
-import type { LlmMessage, SttLiveSession } from "../providers/types.js";
+import {
+  listProviderCatalog,
+  resolveProviders,
+} from "../providers/router.js";
+import type {
+  LlmMessage,
+  LlmProvider,
+  SttLiveSession,
+  SttProvider,
+  TtsProvider,
+} from "../providers/types.js";
 import { voiceStartRateLimit } from "../rateLimit.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
     socket.send(JSON.stringify(event));
   }
+}
+
+function emitProviders(
+  socket: WebSocket,
+  stt: SttProvider,
+  tts: TtsProvider,
+  llm: LlmProvider,
+  path: ReturnType<typeof resolveProviders>["path"],
+): void {
+  send(socket, {
+    type: "providers",
+    path,
+    stt: stt.name,
+    tts: tts.name,
+    llm: llm.name,
+    llmModel: env.llmModel,
+    available: listProviderCatalog(),
+  });
 }
 
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
@@ -24,9 +51,12 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let turnInFlight = false;
     let maxCallTimer: ReturnType<typeof setTimeout> | null = null;
     const history: LlmMessage[] = [];
-    const llm = resolveLlm();
-    const stt = resolveStt();
-    const tts = resolveTts();
+
+    let bundle = resolveProviders();
+    let llm = bundle.llmProvider;
+    let stt = bundle.sttProvider;
+    let tts = bundle.ttsProvider;
+    const overrides: { stt?: string; tts?: string; llm?: string } = {};
 
     const clearMaxCallTimer = () => {
       if (maxCallTimer) {
@@ -70,6 +100,10 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           `Voice call limit (${env.maxCallDurationSec}s) reached. Continuing in text.`,
         );
       }, env.maxCallDurationSec * 1000);
+    };
+
+    const pushProviders = () => {
+      emitProviders(socket, stt, tts, llm, bundle.path);
     };
 
     const runUtterance = async (userText: string) => {
@@ -161,6 +195,68 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       const event = parsed.data;
 
       switch (event.type) {
+        case "set_providers": {
+          const catalog = listProviderCatalog();
+          const pick = (
+            kind: "stt" | "tts" | "llm",
+            id: string | undefined,
+          ): string | undefined => {
+            if (!id) return undefined;
+            const opt = catalog.find(
+              (o) =>
+                o.kind === kind &&
+                o.id.toLowerCase().replace(/_/g, "-") ===
+                  id.toLowerCase().replace(/_/g, "-"),
+            );
+            if (!opt) {
+              send(socket, {
+                type: "error",
+                code: "provider_unknown",
+                message: `Unknown ${kind} provider: ${id}`,
+                recoverable: true,
+              });
+              return undefined;
+            }
+            if (!opt.available) {
+              send(socket, {
+                type: "error",
+                code: "provider_unavailable",
+                message: `${opt.label} is not configured on the server`,
+                recoverable: true,
+              });
+              return undefined;
+            }
+            return opt.id;
+          };
+
+          if (event.stt && voiceHeld) {
+            send(socket, {
+              type: "error",
+              code: "provider_locked",
+              message: "Pause voice before changing speech-to-text.",
+              recoverable: true,
+            });
+            break;
+          }
+
+          const nextStt = pick("stt", event.stt);
+          const nextTts = pick("tts", event.tts);
+          const nextLlm = pick("llm", event.llm);
+          if (event.stt && !nextStt) break;
+          if (event.tts && !nextTts) break;
+          if (event.llm && !nextLlm) break;
+
+          if (nextStt) overrides.stt = nextStt;
+          if (nextTts) overrides.tts = nextTts;
+          if (nextLlm) overrides.llm = nextLlm;
+
+          bundle = resolveProviders(overrides);
+          llm = bundle.llmProvider;
+          stt = bundle.sttProvider;
+          tts = bundle.ttsProvider;
+          pushProviders();
+          break;
+        }
         case "start_call": {
           activeRepoId = event.repoId.toLowerCase();
           if (event.mode === "voice") {
@@ -312,5 +408,6 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     });
 
     send(socket, { type: "state", state: "idle", detail: "connected" });
+    pushProviders();
   });
 }

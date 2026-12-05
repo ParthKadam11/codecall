@@ -1,4 +1,8 @@
-import type { CallState, TurnTiming } from "@codecall/shared";
+import type {
+  CallState,
+  ProviderOption,
+  TurnTiming,
+} from "@codecall/shared";
 import {
   Coins,
   History,
@@ -20,6 +24,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { ThinkingOrb } from "thinking-orbs";
 import { ImpactFlash } from "../components/ImpactFlash";
+import { ProviderPicker } from "../components/ProviderPicker";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { useImpactFlash } from "../hooks/useImpactFlash";
@@ -37,6 +42,34 @@ import {
   type TurnMeta,
 } from "../lib/session";
 import { resetTabBrand, setTabBrand } from "../lib/tabBrand";
+
+const PROVIDER_STORAGE_KEY = "codecall-providers";
+
+type ProviderSel = {
+  stt: string;
+  tts: string;
+  llm: string;
+  path: string;
+};
+
+function readStoredProviders(): { stt?: string; tts?: string; llm?: string } | null {
+  try {
+    const raw = localStorage.getItem(PROVIDER_STORAGE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { stt?: string; tts?: string; llm?: string };
+    return v && typeof v === "object" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeProviders(sel: { stt: string; tts: string; llm: string }) {
+  try {
+    localStorage.setItem(PROVIDER_STORAGE_KEY, JSON.stringify(sel));
+  } catch {
+    /* ignore */
+  }
+}
 
 type Line = TranscriptLine & { pending?: boolean };
 
@@ -150,6 +183,9 @@ export function SessionPage() {
   const [micLive, setMicLive] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [providerSel, setProviderSel] = useState<ProviderSel | null>(null);
+  const [providerOpts, setProviderOpts] = useState<ProviderOption[]>([]);
+  const providersAppliedRef = useRef(false);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
@@ -305,12 +341,59 @@ export function SessionPage() {
               `${path}:${startLine}-${endLine}`,
             ];
           },
+          onProviders(ev) {
+            setProviderOpts(ev.available);
+            setProviderSel({
+              stt: ev.stt,
+              tts: ev.tts,
+              llm: ev.llm,
+              path: ev.path,
+            });
+            // Re-apply last local choice once after connect (keys stay server-side).
+            if (!providersAppliedRef.current) {
+              providersAppliedRef.current = true;
+              const stored = readStoredProviders();
+              if (
+                stored &&
+                (stored.stt !== ev.stt ||
+                  stored.tts !== ev.tts ||
+                  stored.llm !== ev.llm)
+              ) {
+                try {
+                  client.send({
+                    type: "set_providers",
+                    ...(stored.stt ? { stt: stored.stt } : {}),
+                    ...(stored.tts ? { tts: stored.tts } : {}),
+                    ...(stored.llm ? { llm: stored.llm } : {}),
+                  });
+                } catch {
+                  /* socket race */
+                }
+              }
+            }
+          },
         });
       },
     });
     sessionRef.current = client;
+    providersAppliedRef.current = false;
     client.connect();
   };
+
+  function changeProviders(patch: { stt?: string; tts?: string; llm?: string }) {
+    const next = {
+      stt: patch.stt ?? providerSel?.stt ?? "",
+      tts: patch.tts ?? providerSel?.tts ?? "",
+      llm: patch.llm ?? providerSel?.llm ?? "",
+    };
+    storeProviders(next);
+    try {
+      sessionRef.current?.send({ type: "set_providers", ...patch });
+      showToast("Providers updated");
+    } catch {
+      setError("Could not update providers (reconnect).");
+    }
+  }
 
   useEffect(() => {
     const player = new PcmPlayer();
@@ -348,11 +431,30 @@ export function SessionPage() {
   useEffect(() => {
     fetchHealth()
       .then((h) => {
+        if (h.providers.available?.length) {
+          setProviderOpts((prev) => (prev.length ? prev : h.providers.available!));
+        }
+        if (h.providers.selection) {
+          setProviderSel((prev) =>
+            prev ?? {
+              stt: h.providers.selection!.stt,
+              tts: h.providers.selection!.tts,
+              llm: h.providers.selection!.llm,
+              path: h.providers.selection!.path,
+            },
+          );
+        }
         const missing: string[] = [];
-        if (!h.providers.deepgramConfigured && h.providers.stt.includes("stub")) {
+        if (
+          !h.providers.deepgramConfigured &&
+          String(h.providers.stt).includes("stub")
+        ) {
           missing.push("listening");
         }
-        if (!h.providers.cartesiaConfigured && h.providers.tts.includes("stub")) {
+        if (
+          !h.providers.cartesiaConfigured &&
+          String(h.providers.tts).includes("stub")
+        ) {
           missing.push("speech");
         }
         if (missing.length) {
@@ -601,6 +703,15 @@ export function SessionPage() {
               Dismiss
             </button>
           </p>
+        ) : null}
+        {providerSel && providerOpts.length ? (
+          <ProviderPicker
+            available={providerOpts}
+            selection={providerSel}
+            disabled={wsStatus !== "open"}
+            sttLocked={liveActive}
+            onChange={changeProviders}
+          />
         ) : null}
       </motion.section>
 

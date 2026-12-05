@@ -1,42 +1,50 @@
 import type { FastifyInstance } from "fastify";
 import { budget } from "../budget.js";
-import { env, voiceProvidersConfigured } from "../config.js";
+import { env } from "../config.js";
 import { latencySnapshot } from "../metrics.js";
-import { resolveLlm, resolveProviders, resolveStt } from "../providers/router.js";
+import { providersSnapshot } from "../providers/router.js";
 
 export async function healthRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/health", async () => {
-    const providers = resolveProviders();
-    const llm = resolveLlm();
-    const stt = resolveStt();
-    const caps = voiceProvidersConfigured();
+  const payload = () => {
+    const snap = providersSnapshot();
     return {
       ok: true,
       service: "codecall-server",
       providers: {
-        path: providers.path,
-        stt: stt.name,
-        tts: providers.tts.name,
-        llm: llm.name,
+        path: snap.selection.path,
+        stt: snap.selection.stt,
+        tts: snap.selection.tts,
+        llm: snap.selection.llm,
         llmProvider: env.llmProvider,
-        llmModel: env.llmModel,
+        llmModel: snap.selection.llmModel,
         llmBaseUrlConfigured: Boolean(env.llmBaseUrl),
-        hostedConfigured: caps.hosted,
-        fallbackConfigured: caps.fallback,
+        sttProviderEnv: snap.envDefaults.stt,
+        ttsProviderEnv: snap.envDefaults.tts,
+        hostedConfigured: snap.caps.hosted,
+        fallbackConfigured: snap.caps.fallback,
         groqConfigured: Boolean(env.groqApiKey),
-        openaiCompatibleConfigured: Boolean(
-          env.llmBaseUrl &&
-            (env.llmApiKey || env.openaiApiKey || env.llmProvider === "openai_compatible"),
-        ),
+        openaiCompatibleConfigured: Boolean(env.llmBaseUrl),
         deepgramConfigured: Boolean(env.deepgramApiKey),
         cartesiaConfigured: Boolean(env.cartesiaApiKey),
         whisperConfigured: Boolean(env.whisperUrl),
         piperConfigured: Boolean(env.piperUrl),
+        available: snap.available,
+        selection: snap.selection,
+        envDefaults: snap.envDefaults,
       },
       budget: budget.snapshot(),
       latency: latencySnapshot(),
     };
-  });
+  };
 
+  app.get("/health", async () => payload());
+  app.get("/api/providers", async () => {
+    const snap = providersSnapshot();
+    return {
+      selection: snap.selection,
+      available: snap.available,
+      envDefaults: snap.envDefaults,
+    };
+  });
   app.get("/api/metrics/latency", async () => latencySnapshot());
 }

@@ -84,9 +84,13 @@ export function applyServerEvent(
     onTiming?: (timing: TurnTiming) => void;
     onTool?: (name: string, phase: "start" | "end", ok?: boolean) => void;
     onCite?: (path: string, startLine: number, endLine: number) => void;
+    onProviders?: (event: Extract<ServerEvent, { type: "providers" }>) => void;
   },
 ): void {
   switch (event.type) {
+    case "providers":
+      ctx.onProviders?.(event);
+      break;
     case "state":
       ctx.setState(event.state, event.detail);
       if (event.state === "listening" && event.detail === "barge_in") {

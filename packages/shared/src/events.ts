@@ -13,6 +13,23 @@ export const CallStateSchema = z.enum([
 ]);
 export type CallState = z.infer<typeof CallStateSchema>;
 
+export const VoicePathSchema = z.enum([
+  "hosted",
+  "byok",
+  "local",
+  "fallback",
+  "stub",
+]);
+
+export const ProviderOptionSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["stt", "tts", "llm"]),
+  label: z.string().min(1),
+  available: z.boolean(),
+  pathHint: VoicePathSchema.optional(),
+});
+export type ProviderOptionEvent = z.infer<typeof ProviderOptionSchema>;
+
 export const CiteSchema = z.object({
   path: z.string().min(1),
   startLine: z.number().int().positive(),
@@ -40,6 +57,15 @@ export const ServerEventSchema = z.discriminatedUnion("type", [
     type: z.literal("state"),
     state: CallStateSchema,
     detail: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal("providers"),
+    path: VoicePathSchema,
+    stt: z.string(),
+    tts: z.string(),
+    llm: z.string(),
+    llmModel: z.string().optional(),
+    available: z.array(ProviderOptionSchema),
   }),
   z.object({
     type: z.literal("transcript"),
@@ -135,6 +161,13 @@ export const ClientEventSchema = z.discriminatedUnion("type", [
     type: z.literal("audio"),
     chunkBase64: z.string(),
     mime: z.string().default("audio/pcm"),
+  }),
+  z.object({
+    type: z.literal("set_providers"),
+    /** Must be an available provider id from the last `providers` event /health catalog. */
+    stt: z.string().min(1).optional(),
+    tts: z.string().min(1).optional(),
+    llm: z.string().min(1).optional(),
   }),
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;

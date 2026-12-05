@@ -32,6 +32,10 @@ export const env = {
   llmBaseUrl: process.env.LLM_BASE_URL ?? "",
   /** Preferred key for openai_compatible / openai; falls back to OPENAI_API_KEY */
   llmApiKey: process.env.LLM_API_KEY ?? "",
+  /** auto | deepgram | whisper_http | stub */
+  sttProvider: (process.env.STT_PROVIDER ?? "auto").toLowerCase(),
+  /** auto | cartesia | piper_http | stub */
+  ttsProvider: (process.env.TTS_PROVIDER ?? "auto").toLowerCase(),
   deepgramApiKey: process.env.DEEPGRAM_API_KEY ?? "",
   cartesiaApiKey: process.env.CARTESIA_API_KEY ?? "",
   cartesiaVoiceId: process.env.CARTESIA_VOICE_ID ?? "",

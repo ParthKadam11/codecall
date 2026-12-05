@@ -1,4 +1,8 @@
-import type { IndexRepoResponse } from "@codecall/shared";
+import type {
+  IndexRepoResponse,
+  ProviderOption,
+  ProviderSelection,
+} from "@codecall/shared";
 
 export async function indexRepo(url: string): Promise<
   IndexRepoResponse & {
@@ -33,25 +37,43 @@ export async function indexRepo(url: string): Promise<
   return data;
 }
 
+export type HealthProviders = {
+  path: string;
+  stt: string;
+  tts: string;
+  llm: string;
+  llmModel?: string;
+  groqConfigured?: boolean;
+  deepgramConfigured?: boolean;
+  cartesiaConfigured?: boolean;
+  whisperConfigured?: boolean;
+  piperConfigured?: boolean;
+  available?: ProviderOption[];
+  selection?: ProviderSelection;
+  envDefaults?: { stt: string; tts: string; llm: string };
+};
+
 export async function fetchHealth() {
   const res = await fetch("/health");
   if (!res.ok) throw new Error("Health check failed");
   return res.json() as Promise<{
     ok: boolean;
-    providers: {
-      path: string;
-      stt: string;
-      tts: string;
-      llm: string;
-      groqConfigured?: boolean;
-      deepgramConfigured?: boolean;
-      cartesiaConfigured?: boolean;
-    };
+    providers: HealthProviders;
     budget: {
       activeVoiceSessions: number;
       maxVoiceSessions: number;
       voiceUsdToday: number;
       voiceBudgetUsd: number;
     };
+  }>;
+}
+
+export async function fetchProviders() {
+  const res = await fetch("/api/providers");
+  if (!res.ok) throw new Error("Providers fetch failed");
+  return res.json() as Promise<{
+    selection: ProviderSelection;
+    available: ProviderOption[];
+    envDefaults: { stt: string; tts: string; llm: string };
   }>;
 }

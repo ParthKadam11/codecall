@@ -1,54 +1,73 @@
+import { Settings } from "lucide-react";
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { cn } from "../lib/cn";
 import { BrandMark } from "./BrandMark";
+import { SettingsModal } from "./SettingsModal";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   return (
-    <header className="sticky top-0 z-40 bg-fog/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-5 sm:px-6">
-        <NavLink
-          to="/"
-          className="group flex items-center gap-2.5 text-ink transition-opacity hover:opacity-70"
-        >
-          <BrandMark className="size-7" />
-          <span className="font-display text-[17px] font-semibold tracking-[-0.03em]">
-            CodeCall
-          </span>
-        </NavLink>
-        <div className="flex items-center gap-2">
-          <nav
-            className="flex items-center gap-0.5 text-[13px] font-semibold tracking-[-0.01em]"
-            aria-label="Primary"
+    <>
+      <header className="sticky top-0 z-40 bg-fog/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-5 sm:px-6">
+          <NavLink
+            to="/"
+            className="group flex items-center gap-2.5 text-ink transition-opacity hover:opacity-70"
           >
-            <NavLink
-              to="/how"
-              className={({ isActive }) =>
-                cn(
-                  "rounded-full px-3 py-1.5 text-mute transition-opacity hover:text-ink",
-                  isActive && "text-ink",
-                )
-              }
+            <BrandMark className="size-7" />
+            <span className="font-display text-[17px] font-semibold tracking-[-0.03em]">
+              CodeCall
+            </span>
+          </NavLink>
+          <div className="flex items-center gap-2">
+            <nav
+              className="flex items-center gap-0.5 text-[13px] font-semibold tracking-[-0.01em]"
+              aria-label="Primary"
             >
-              How
-            </NavLink>
-            <NavLink
-              to="/session"
-              className={({ isActive }) =>
-                cn(
-                  "rounded-full px-3.5 py-1.5 transition-opacity",
-                  isActive
-                    ? "bg-fill text-ink"
-                    : "bg-accent text-fog hover:bg-accent-hover",
-                )
-              }
+              <NavLink
+                to="/how"
+                className={({ isActive }) =>
+                  cn(
+                    "rounded-full px-3 py-1.5 text-mute transition-opacity hover:text-ink",
+                    isActive && "text-ink",
+                  )
+                }
+              >
+                How
+              </NavLink>
+              <NavLink
+                to="/session"
+                className={({ isActive }) =>
+                  cn(
+                    "rounded-full px-3.5 py-1.5 transition-opacity",
+                    isActive
+                      ? "bg-fill text-ink"
+                      : "bg-accent text-fog hover:bg-accent-hover",
+                  )
+                }
+              >
+                Start
+              </NavLink>
+            </nav>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="relative flex size-8 cursor-pointer items-center justify-center rounded-full text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+              aria-label="Open settings"
             >
-              Start
-            </NavLink>
-          </nav>
-          <ThemeToggle />
+              <Settings className="size-3.5" strokeWidth={2} aria-hidden />
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
+    </>
   );
 }

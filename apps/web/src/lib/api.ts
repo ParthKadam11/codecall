@@ -2,6 +2,8 @@ import type {
   IndexRepoResponse,
   ProviderOption,
   ProviderSelection,
+  SettingsUpdate,
+  SettingsView,
 } from "@codecall/shared";
 
 export async function indexRepo(url: string): Promise<
@@ -76,4 +78,28 @@ export async function fetchProviders() {
     available: ProviderOption[];
     envDefaults: { stt: string; tts: string; llm: string };
   }>;
+}
+
+export async function fetchSettings(): Promise<SettingsView> {
+  const res = await fetch("/api/settings");
+  if (!res.ok) throw new Error("Settings fetch failed");
+  return res.json() as Promise<SettingsView>;
+}
+
+export async function saveSettings(
+  patch: SettingsUpdate,
+): Promise<SettingsView> {
+  const res = await fetch("/api/settings", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  const data = (await res.json()) as SettingsView & {
+    error?: string;
+    message?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.message ?? data.error ?? "Save failed");
+  }
+  return data;
 }

@@ -110,6 +110,60 @@ All vendor calls behind swapable interfaces:
 **Launch default:** Deepgram + Cartesia + fast LLM (e.g. Groq).  
 **Fallback:** faster-whisper + Piper when budget/config requires.
 
+Path labels on turns / health: `hosted` | `byok` | `local` | `fallback` | `text`.  
+The **800 ms p50** SLA applies only to the measured hosted Deepgram→Cartesia path unless a path is explicitly re-benchmarked.
+
+## 8b. Provider expansion — BYOK + local (agent roadmap)
+
+**Goal:** reduce reliance on any single third-party stack without rewriting the orchestrator. New vendors are new classes under `apps/server/src/providers` + router/settings — not special cases in `textTurn` / session.
+
+### Principles
+
+- Keep `SttProvider` / `TtsProvider` / `LlmProvider` as the only integration surface.
+- Allow **mix-and-match** (e.g. BYOK STT + local LLM + Piper TTS).
+- **BYOK keys stay server-side** (env, server session vault, or local `providers` profile). Never put long-lived user keys in the browser.
+- **Local** means a user-run sidecar (Ollama, Whisper HTTP, Piper/Kokoro), not “must ship giant WASM in v1”.
+- Browser-local (Web Speech, WebLLM, Whisper WASM) is an optional **lite/demo** path later — not the portfolio hot path.
+- Do not require all three keys; LLM-only BYOK can power **text** when voice providers are missing.
+- Budgets: your keys → enforce USD ledger; BYOK → soft/no $ budget but keep rate limits + max call duration; local → `path=local`, best-effort latency.
+
+### Do not
+
+- Bake many SDKs into the hot path before OpenAI-compatible LLM + a provider picker exist.
+- Promise hosted 800 ms for local/BYOK without measurement.
+- Special-case Sarvam (or any vendor) inside the orchestrator.
+
+### Phased plan (follow in order)
+
+| Phase | Ship | Done when |
+|---|---|---|
+| **P0** | OpenAI-compatible `LlmProvider` (`baseURL` + `apiKey` + `model`) | One adapter works for Groq-compatible, OpenRouter, Ollama/LM Studio, Together-style endpoints via env |
+| **P1** | Provider picker (session UI and/or env profiles): choose STT / TTS / LLM source | User can select server-default vs BYOK vs local URL; `/health` reports names + path |
+| **P2** | Voice BYOK pack (2–3): e.g. OpenAI Whisper + OpenAI TTS; keep Piper HTTP | Voice works without Deepgram and/or without Cartesia when those keys are set |
+| **P3** | Sarvam adapters (LLM; STT/TTS if APIs fit interfaces) | India-friendly BYOK; same router pattern as other vendors |
+| **P4** | “Local pack” docs + compose/profile: Ollama + Whisper + Piper on user machine | Documented offline/cheap path; `LLM_BASE_URL` / `WHISPER_URL` / `PIPER_URL` |
+| **P5** | Optional browser lite: Web Speech and/or WebLLM | Zero-key demo mode; clearly labeled non-SLA |
+
+### Suggested env shape (extend `.env.example` as phases land)
+
+```text
+# LLM
+LLM_PROVIDER=groq|openai_compatible|sarvam|…
+LLM_BASE_URL=           # e.g. http://127.0.0.1:11434/v1 or OpenRouter
+LLM_API_KEY=
+LLM_MODEL=
+
+# STT / TTS selection (examples)
+STT_PROVIDER=deepgram|whisper_http|openai|sarvam|…
+TTS_PROVIDER=cartesia|piper_http|openai|sarvam|…
+```
+
+### Implementation notes for agents
+
+- Prefer small commits: one provider or one picker slice per commit.
+- Reuse existing Whisper/Piper HTTP providers for local STT/TTS before adding browser WASM.
+- Architecture diagrams: `docs/codecall-data-flow.excalidraw`, `docs/codecall-architecture.excalidraw`.
+
 ## 9. Security
 
 - Secrets only in server env; never ship keys to the client.
@@ -184,3 +238,12 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 - [x] Tool turns never silent (filler)  
 - [x] Budgets/slots enforce degrade-to-text  
 - [x] No execution of ingested repo code (read-only path-jailed tools; no spawn/eval/import from tree)  
+
+### Provider expansion criteria (see §8b)
+
+- [ ] OpenAI-compatible LLM via `LLM_BASE_URL` (Ollama/OpenRouter/etc.)  
+- [ ] User/ops can pick STT+TTS+LLM source (hosted / BYOK / local) without code edits beyond env/UI  
+- [ ] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
+- [ ] Sarvam (or equivalent regional) BYOK for at least LLM  
+- [ ] Documented local sidecar path (Ollama + Whisper + Piper)  
+

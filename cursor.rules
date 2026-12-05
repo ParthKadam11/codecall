@@ -4,7 +4,8 @@ Read `spec.md` before large changes. Prefer small, commit-sized slices. Never gi
 
 ## Product invariants
 
-- Voice hot path: Deepgram live STT → fast LLM → Cartesia streaming TTS; keys stay on the server.
+- Voice hot path default: Deepgram live STT → fast LLM → Cartesia streaming TTS; keys stay on the server.
+- Provider expansion (BYOK / local / Sarvam / OpenAI-compatible): follow `spec.md` §8b — new vendors only behind provider interfaces + router; mix-and-match allowed; no long-lived keys in the browser.
 - Text mode always works on the same index/tools (cheap scale path).
 - Answers: 1–2 short spoken sentences; no markdown or code dumps in voice/text agent replies.
 - Tools must return real paths/lines only; if missing, say so — never invent files.

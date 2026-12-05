@@ -23,17 +23,21 @@ services:
       - server
     restart: unless-stopped
 
-  # Cold fallbacks — start only when hosted keys are missing / budget forces fallback:
+  # Local / cold voice sidecars (not held to ~800 ms hosted SLA).
+  #   docker compose --profile local up -d whisper piper
+  #   # or legacy alias:
   #   docker compose --profile fallback up -d whisper piper
+  # Pair with Ollama on the host: LLM_BASE_URL=http://127.0.0.1:11434/v1
+  # See spec.md §8c and .env.local.example
   whisper:
-    profiles: ["fallback"]
+    profiles: ["local", "fallback"]
     build: ./services/whisper
     ports:
       - "8000:8000"
     restart: unless-stopped
 
   piper:
-    profiles: ["fallback"]
+    profiles: ["local", "fallback"]
     build: ./services/piper
     ports:
       - "5000:5000"

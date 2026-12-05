@@ -136,7 +136,7 @@ The **800 ms p50** SLA applies only to measured hosted Deepgram→Cartesia unles
 | **P1** | Provider picker (env profiles first; session UI next) | ✅ `STT_PROVIDER` / `TTS_PROVIDER` / `LLM_PROVIDER`; session `set_providers` + UI; `/health` + `/api/providers` catalog |
 | **P2** | Voice BYOK pack (e.g. OpenAI STT + OpenAI TTS; keep Piper) | ✅ OpenAI Whisper STT + OpenAI TTS via `OPENAI_API_KEY`; mix with Deepgram/Cartesia/Piper |
 | **P3** | Sarvam adapters (LLM first; STT/TTS if APIs fit) | ✅ Sarvam LLM (`/v2/chat/completions`) + Saaras STT + Bulbul TTS via `SARVAM_API_KEY` |
-| **P4** | Local pack: Ollama + Whisper + Piper on the user machine | Documented offline/cheap path via `LLM_BASE_URL` / `WHISPER_URL` / `PIPER_URL` |
+| **P4** | Local pack: Ollama + Whisper + Piper on the user machine | ✅ Documented offline path — see §8c |
 | **P5** | Optional browser lite (Web Speech / WebLLM) | Zero-key demo; clearly non-SLA |
 
 ### Env shape (land with each phase)
@@ -157,6 +157,53 @@ TTS_PROVIDER=cartesia|piper_http|openai|sarvam|…
 - Reuse Whisper/Piper HTTP before adding browser WASM.
 - Do not promise 800 ms for BYOK/local without measurement.
 - Do not invent Excalidraw / diagram assets unless explicitly asked.
+
+## 8c. Local pack (offline / cheap)
+
+Run models on the operator machine. **Not** held to the hosted ~800 ms SLA. `/health` path should read `local` or `fallback`.
+
+### 1. LLM — Ollama (or LM Studio)
+
+```bash
+# Install Ollama, then:
+ollama pull llama3.2
+# OpenAI-compatible API on :11434
+```
+
+```text
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=llama3.2
+```
+
+LM Studio: same shape with its local OpenAI base URL (often `http://127.0.0.1:1234/v1`).
+
+### 2. STT + TTS — Compose sidecars
+
+```bash
+docker compose --profile local up -d whisper piper
+# Whisper → http://127.0.0.1:8000
+# Piper   → http://127.0.0.1:5000
+```
+
+```text
+STT_PROVIDER=whisper_http
+TTS_PROVIDER=piper_http
+WHISPER_URL=http://127.0.0.1:8000
+PIPER_URL=http://127.0.0.1:5000
+```
+
+From Docker network (server container), use `http://whisper:8000` and `http://piper:5000` instead.
+
+### 3. Verify
+
+```bash
+curl -s http://127.0.0.1:8787/health | jq .providers
+# expect llm=openai_compatible, stt=whisper-http, tts=piper-http, path=local|fallback
+```
+
+Copy `.env.local.example` → `.env` for a ready-made local profile (no Deepgram/Cartesia/Groq required for text+voice).
 
 ## 9. Security
 
@@ -202,9 +249,9 @@ codecall/
 cp .env.example .env   # fill GROQ / Deepgram / Cartesia (+ optional GITHUB_TOKEN)
 docker compose up -d --build
 # UI + API via Caddy: http://<host>:8080
-# Cold fallback only if needed:
-#   set WHISPER_URL=http://whisper:8000 PIPER_URL=http://piper:5000
-#   docker compose --profile fallback up -d
+# Local / cold voice sidecars (optional):
+#   docker compose --profile local up -d whisper piper
+#   # + Ollama on host — see §8c / .env.local.example
 ```
 
 Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols).
@@ -241,6 +288,6 @@ Turn `timing` events log `tLlmFirstMs`, `tTtsFirstMs`, `tToolMs`, `estimatedCost
 - [x] Ops/user can pick STT + TTS + LLM source (hosted / BYOK / local) without code edits beyond env/UI  
 - [x] Voice possible without Deepgram **or** without Cartesia (BYOK or Piper/Whisper)  
 - [x] Sarvam (or equivalent regional) BYOK for at least LLM  
-- [ ] Documented local sidecar path (Ollama + Whisper + Piper)  
+- [x] Documented local sidecar path (Ollama + Whisper + Piper)  
 
 

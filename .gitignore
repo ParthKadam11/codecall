@@ -13,5 +13,6 @@ coverage
 *.tsbuildinfo
 .vite
 *.excalidraw
+.deploy-server
 .cursor/skills/verify-codecall/artifacts/
 .cursor/skills/verify-codecall/.scratch/

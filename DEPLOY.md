@@ -2,6 +2,16 @@
 
 Single-VPS layout: **Caddy** serves the SPA and reverse-proxies `/api`, `/health`, `/ws` to the Node server. Repo index cache lives on the `codecall-data` volume.
 
+## Sizing (hosted path)
+
+| Resource | Recommended | Notes |
+|---|---|---|
+| RAM | **2 GB** | Compose caps server at 768 MB (+ Caddy ~64 MB); Node heap `--max-old-space-size=512` |
+| CPU | **1–2 vCPU** | Server limited to 1.0 CPU; index spikes briefly |
+| Disk | **20 GB** SSD | OS + images + `REPO_CACHE_MAX_GB` (default **4**) |
+
+Whisper / Piper / Ollama (`--profile local`) need a larger box — keep them off the default 1–2 GB host.
+
 ## 1. Configure
 
 ```bash
@@ -25,8 +35,11 @@ Optional:
 | `CORS_ORIGIN` | open (`*`-like) | Comma-separated origins, or `*` |
 | `VOICE_DAILY_BUDGET_USD` / `LLM_DAILY_BUDGET_USD` | `5` / `5` | Soft-hard spend caps |
 | `MAX_CONCURRENT_VOICE_SESSIONS` | `2` | Voice slot limit |
+| `REPO_CACHE_MAX_GB` | `4` | Tarball/FTS disk LRU; raise on bigger disks |
 
 Secrets stay on the server (env + `DATA_DIR/settings.json`). Never put long-lived keys in the client.
+
+Compose also rotates container logs (`max-size` / `max-file`) so disk does not fill from stdout.
 
 ## 2. Build & run
 
@@ -68,7 +81,9 @@ Without `ADMIN_TOKEN` in production, settings writes return **401** until the en
 ## 5. Ops notes
 
 - Data volume: `codecall-data` → `/data` (tarball trees, FTS, symbols, settings vault).
-- Logs: `docker compose logs -f server`
+- Server image is a **pruned** `pnpm deploy` tree (server + shared prod deps only — no web toolchain).
+- Logs: `docker compose logs -f server` (rotated; see compose `logging`).
 - Rebuild after code changes: `docker compose up -d --build`
 - WebSockets: Caddy proxies `/ws/*` with Host / X-Forwarded-* headers (see `Caddyfile`).
+- Static `/assets/*` is long-cached; `index.html` is `no-cache` so deploys pick up new hashes.
 - Rate limits apply to index and settings writes by client IP (`X-Forwarded-For` when present).

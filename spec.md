@@ -260,7 +260,7 @@ docker compose up -d --build
 ```
 
 Data volume: `codecall-data` → `/data` (tarball tree + FTS + symbols + settings vault).  
-Compose healthchecks: server `GET /health`, Caddy root. Details: `DEPLOY.md`.
+Compose: pruned server image (`pnpm deploy --prod`), healthchecks, mem/CPU caps (server ~768 MB / 1 CPU), log rotation. Details: `DEPLOY.md`.
 
 ## 12c. Latency & cost table (targets / estimates)
 

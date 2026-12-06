@@ -15,6 +15,8 @@ Open http://127.0.0.1:5173 — Settings for provider keys (stored server-side un
 
 ## Deploy (Compose + Caddy)
 
+Aimed at a **2 GB / 1–2 vCPU / ~20 GB** VPS for the hosted voice path (pruned server image, memory/CPU caps). Whisper/Piper/Ollama need more RAM.
+
 ```bash
 cp .env.example .env
 # Set ADMIN_TOKEN (required to save settings in production)

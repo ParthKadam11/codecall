@@ -10,9 +10,18 @@ services:
       HOST: 0.0.0.0
       PORT: 8787
       DATA_DIR: /data
+      NODE_OPTIONS: --max-old-space-size=512
     volumes:
       - codecall-data:/data
+    init: true
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         [
@@ -36,6 +45,13 @@ services:
       server:
         condition: service_healthy
     restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
       interval: 20s
@@ -47,6 +63,7 @@ services:
   #   docker compose --profile local up -d whisper piper
   # Pair with Ollama on the host: LLM_BASE_URL=http://host.docker.internal:11434/v1
   # See spec.md §8c and .env.local.example
+  # Needs a larger box than the default 1–2 GB hosted path.
   whisper:
     profiles: ["local", "fallback"]
     build: ./services/whisper

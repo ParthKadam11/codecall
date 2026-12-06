@@ -11,25 +11,24 @@ FROM deps AS build
 COPY . .
 RUN pnpm --filter @codecall/shared build \
   && pnpm --filter @codecall/server build \
-  && pnpm --filter @codecall/web build
+  && pnpm --filter @codecall/web build \
+  && pnpm --filter @codecall/server deploy --prod /deploy
 
+# Production API — pruned server + shared runtime deps only (no web/dev toolchain).
 FROM node:22-bookworm-slim AS server
 WORKDIR /app
 ENV NODE_ENV=production
 ENV DATA_DIR=/data
 ENV PORT=8787
 ENV HOST=0.0.0.0
-RUN corepack enable \
-  && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
-COPY --from=build /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/apps/server ./apps/server
-COPY --from=build /app/packages/shared ./packages/shared
+COPY --from=build /deploy ./
 RUN mkdir -p /data
 VOLUME ["/data"]
 EXPOSE 8787
-CMD ["node", "apps/server/dist/index.js"]
+CMD ["node", "dist/index.js"]
 
 FROM caddy:2-alpine AS web
 COPY --from=build /app/apps/web/dist /srv

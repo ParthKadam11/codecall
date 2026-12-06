@@ -13,6 +13,7 @@ coverage
 .vite
 *.tsbuildinfo
 *.excalidraw
+.deploy-server
 README.md
 DEPLOY.md
 agent-transcripts

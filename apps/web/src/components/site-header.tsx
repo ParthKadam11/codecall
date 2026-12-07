@@ -61,23 +61,6 @@ export function SiteHeader() {
                 <span className="inline-flex h-8 items-center px-2.5 text-mute">
                   …
                 </span>
-              ) : isHome ? (
-                // Dashboard: Sign up only when logged out — never Open session
-                !signedIn ? (
-                  <NavLink
-                    to="/signup"
-                    className={({ isActive }) =>
-                      cn(
-                        "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
-                        isActive
-                          ? "border-ink bg-ink text-fog"
-                          : "border-ink text-ink hover:bg-ink hover:text-fog",
-                      )
-                    }
-                  >
-                    Sign up
-                  </NavLink>
-                ) : null
               ) : isSignup || !signedIn ? (
                 // Login / signup flow: never show Open session
                 <NavLink
@@ -93,21 +76,13 @@ export function SiteHeader() {
                 >
                   Sign up
                 </NavLink>
-              ) : (
+              ) : isSession ? null : (
+                // Signed in: Open session everywhere except /session itself
                 <NavLink
                   to="/session"
-                  className={({ isActive }) =>
-                    cn(
-                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
-                      isActive
-                        ? "border-ink bg-ink text-fog"
-                        : "border-ink text-ink hover:bg-ink hover:text-fog",
-                    )
-                  }
+                  className="inline-flex h-8 items-center rounded-md border border-ink px-2.5 text-ink transition-colors hover:bg-ink hover:text-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3"
                 >
-                  <span className="sm:hidden">
-                    {isSession ? "Session" : "Open"}
-                  </span>
+                  <span className="sm:hidden">Open</span>
                   <span className="hidden sm:inline">Open session</span>
                 </NavLink>
               )}

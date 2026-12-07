@@ -121,6 +121,7 @@ export function normalizeProviderValues(
   const next = { ...values };
   const stt = (next.sttProvider || "auto").toLowerCase();
   const tts = (next.ttsProvider || "auto").toLowerCase();
+  const llm = (next.llmProvider || "auto").toLowerCase();
 
   const sttOk =
     stt === "auto" ||
@@ -140,10 +141,29 @@ export function normalizeProviderValues(
     (tts === "sarvam" && hasSecret(secrets, "sarvamApiKey")) ||
     (tts === "piper_http" && Boolean((next.piperUrl || "").trim()));
 
+  const llmOk =
+    llm === "auto" ||
+    llm === "ollama" ||
+    (llm === "groq" && hasSecret(secrets, "groqApiKey")) ||
+    (llm === "openai" &&
+      (hasSecret(secrets, "openaiApiKey", "llmApiKey") ||
+        Boolean((next.llmBaseUrl || "").trim()))) ||
+    (llm === "openrouter" && hasSecret(secrets, "llmApiKey", "openaiApiKey")) ||
+    (llm === "openai_compatible" && Boolean((next.llmBaseUrl || "").trim())) ||
+    (llm === "anthropic" && hasSecret(secrets, "anthropicApiKey")) ||
+    (llm === "gemini" && hasSecret(secrets, "geminiApiKey", "llmApiKey")) ||
+    (llm === "sarvam" && hasSecret(secrets, "sarvamApiKey"));
+
   if (!sttOk) next.sttProvider = "auto";
   if (!ttsOk) next.ttsProvider = "auto";
+  if (!llmOk) next.llmProvider = "auto";
   if (!next.sttProvider) next.sttProvider = "auto";
   if (!next.ttsProvider) next.ttsProvider = "auto";
+  if (!next.llmProvider) next.llmProvider = "auto";
+  // Auto mode: don't pin a vendor-specific model id.
+  if ((next.llmProvider || "auto").toLowerCase() === "auto") {
+    delete next.llmModel;
+  }
   return next;
 }
 
@@ -201,7 +221,7 @@ export function subscribeSessionCredentials(listener: Listener): () => void {
 export function hasLlmCredentialsReady(): boolean {
   const s = getSessionSecrets();
   const v = readStoredValues();
-  const provider = (v.llmProvider || "groq").toLowerCase();
+  const provider = (v.llmProvider || "auto").toLowerCase();
   if (provider === "ollama") return true;
   if (provider === "openai_compatible" && (v.llmBaseUrl || "").trim()) {
     return true;
@@ -218,13 +238,15 @@ export function hasLlmCredentialsReady(): boolean {
     return Boolean(s.geminiApiKey || s.llmApiKey);
   }
   if (provider === "sarvam") return Boolean(s.sarvamApiKey);
+  // auto (and unknown): any keyed LLM works
   return Boolean(
     s.groqApiKey ||
       s.openaiApiKey ||
       s.llmApiKey ||
       s.anthropicApiKey ||
       s.geminiApiKey ||
-      s.sarvamApiKey,
+      s.sarvamApiKey ||
+      (v.llmBaseUrl || "").trim(),
   );
 }
 

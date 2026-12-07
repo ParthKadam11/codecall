@@ -44,7 +44,7 @@ export const env = {
   sarvamTtsSpeaker:
     process.env.SARVAM_TTS_SPEAKER ?? "simran_en_customer",
   sarvamLanguageCode: process.env.SARVAM_LANGUAGE_CODE ?? "en-IN",
-  llmProvider: (process.env.LLM_PROVIDER ?? "groq").toLowerCase(),
+  llmProvider: (process.env.LLM_PROVIDER ?? "auto").toLowerCase(),
   // openai/gpt-oss-20b: fast Groq default with reliable OpenAI tool calls.
   // Avoid qwen defaults — they often emit <tool_call> XML and Groq returns tool_use_failed.
   llmModel: process.env.LLM_MODEL ?? "openai/gpt-oss-20b",

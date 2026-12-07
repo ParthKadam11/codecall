@@ -82,7 +82,11 @@ export function ProviderPicker({
     const all = available.filter((o) => o.kind === kind);
     const real = all.filter((o) => !o.id.startsWith("stub"));
     const usable = real.filter((o) => o.available);
-    return usable.length ? usable : all.filter((o) => o.available);
+    const list = usable.length ? usable : all.filter((o) => o.available);
+    // Keep Auto first so demos don't force a vendor pick.
+    const auto = list.filter((o) => o.id === "auto");
+    const rest = list.filter((o) => o.id !== "auto");
+    return [...auto, ...rest];
   };
   const sttOpts = forKind("stt");
   const ttsOpts = forKind("tts");

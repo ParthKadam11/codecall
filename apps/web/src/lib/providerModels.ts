@@ -3,6 +3,7 @@
 export type SelectOption = { value: string; label: string };
 
 export const LLM_PROVIDER_OPTIONS: SelectOption[] = [
+  { value: "auto", label: "Auto (recommended)" },
   { value: "groq", label: "Groq" },
   { value: "openai", label: "OpenAI" },
   { value: "openrouter", label: "OpenRouter" },
@@ -14,7 +15,7 @@ export const LLM_PROVIDER_OPTIONS: SelectOption[] = [
 ];
 
 export const STT_PROVIDER_OPTIONS: SelectOption[] = [
-  { value: "auto", label: "Auto" },
+  { value: "auto", label: "Auto (recommended)" },
   { value: "deepgram", label: "Deepgram" },
   { value: "openai", label: "OpenAI Whisper" },
   { value: "assemblyai", label: "AssemblyAI" },
@@ -24,7 +25,7 @@ export const STT_PROVIDER_OPTIONS: SelectOption[] = [
 ];
 
 export const TTS_PROVIDER_OPTIONS: SelectOption[] = [
-  { value: "auto", label: "Auto" },
+  { value: "auto", label: "Auto (recommended)" },
   { value: "cartesia", label: "Cartesia" },
   { value: "openai", label: "OpenAI TTS" },
   { value: "elevenlabs", label: "ElevenLabs" },

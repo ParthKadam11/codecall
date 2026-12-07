@@ -1,5 +1,5 @@
 import type { SettingsUpdate, SettingsView } from "@codecall/shared";
-import { Eye, EyeOff, LoaderCircle, X } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { cn } from "../lib/cn";
 import { getCachedUser } from "../lib/auth";
 import {
   clearSessionSecrets,
@@ -157,8 +158,8 @@ function draftAsView(): SettingsView {
       elevenLabsApiKey: mask("elevenLabsApiKey"),
     },
     values: {
-      llmProvider: draft.values.llmProvider || "groq",
-      llmModel: draft.values.llmModel || defaultLlmModel("groq"),
+      llmProvider: draft.values.llmProvider || "auto",
+      llmModel: draft.values.llmModel || "",
       llmBaseUrl: draft.values.llmBaseUrl || "",
       sttProvider: draft.values.sttProvider || "auto",
       ttsProvider: draft.values.ttsProvider || "auto",
@@ -201,13 +202,22 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const [revealedSecrets, setRevealedSecrets] = useState<
     Partial<Record<string, boolean>>
   >({});
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [moreKeysOpen, setMoreKeysOpen] = useState(false);
 
-  const llmProvider = values.llmProvider ?? "groq";
+  const llmProvider = values.llmProvider ?? "auto";
   const sttProvider = values.sttProvider ?? "auto";
   const ttsProvider = values.ttsProvider ?? "auto";
+  const isAutoDemo =
+    llmProvider === "auto" &&
+    sttProvider === "auto" &&
+    ttsProvider === "auto";
 
   const llmModelOptions = useMemo(
-    () => withCurrentOption(llmModelsForProvider(llmProvider), values.llmModel),
+    () =>
+      llmProvider === "auto"
+        ? []
+        : withCurrentOption(llmModelsForProvider(llmProvider), values.llmModel),
     [llmProvider, values.llmModel],
   );
 
@@ -216,11 +226,6 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     llmProvider === "openai" ||
     sttProvider === "openai" ||
     ttsProvider === "openai";
-  const showOpenAiKey =
-    needsOpenAiKey ||
-    llmProvider === "openrouter" ||
-    sttProvider === "auto" ||
-    ttsProvider === "auto";
   const needsOpenRouterKey = llmProvider === "openrouter";
   const needsLlmCompatKey =
     llmProvider === "openai_compatible" || llmProvider === "openrouter";
@@ -237,29 +242,41 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const needsElevenLabsKey = ttsProvider === "elevenlabs";
   const needsWhisperUrl = sttProvider === "whisper_http";
   const needsPiperUrl = ttsProvider === "piper_http";
-  // Auto mode: show optional hosted/BYOK key fields so demo keys stick.
+
+  // Demo/auto: primary hosted keys only. Advanced / explicit picks unlock the rest.
+  const showGroqKey = needsGroqKey || llmProvider === "auto";
+  const showOpenAiKey =
+    needsOpenAiKey ||
+    needsLlmCompatKey ||
+    llmProvider === "auto" ||
+    sttProvider === "auto" ||
+    ttsProvider === "auto";
   const showDeepgramKey = needsDeepgramKey || sttProvider === "auto";
-  const showAssemblyAiKey = needsAssemblyAiKey || sttProvider === "auto";
+  const showAssemblyAiKey = needsAssemblyAiKey || (moreKeysOpen && sttProvider === "auto");
   const showCartesiaKey = needsCartesiaKey || ttsProvider === "auto";
-  const showElevenLabsKey = needsElevenLabsKey || ttsProvider === "auto";
+  const showElevenLabsKey =
+    needsElevenLabsKey || (moreKeysOpen && ttsProvider === "auto");
+  const showSarvamKey =
+    needsSarvamKey || (moreKeysOpen && isAutoDemo);
+  const showAnthropicKey =
+    needsAnthropicKey || (moreKeysOpen && llmProvider === "auto");
+  const showGeminiKey =
+    needsGeminiKey || (moreKeysOpen && llmProvider === "auto");
   const showBrowserLiteHint =
     sttProvider === "browser_lite" || ttsProvider === "browser_lite";
-  const showCartesiaDetails =
-    ttsProvider === "cartesia" || ttsProvider === "auto";
+  const showCartesiaDetails = ttsProvider === "cartesia" || advancedOpen;
   const showOpenAiVoiceDetails =
     sttProvider === "openai" ||
     ttsProvider === "openai" ||
     llmProvider === "openai" ||
-    sttProvider === "auto" ||
-    ttsProvider === "auto";
-  const showElevenLabsDetails = showElevenLabsKey;
-  const showSarvamDetails = needsSarvamKey || sttProvider === "auto" || ttsProvider === "auto";
+    advancedOpen;
+  const showElevenLabsDetails = ttsProvider === "elevenlabs" || advancedOpen;
+  const showSarvamDetails = needsSarvamKey || advancedOpen;
   const showLocalUrls =
     needsWhisperUrl ||
     needsPiperUrl ||
     llmProvider === "ollama" ||
-    sttProvider === "auto" ||
-    ttsProvider === "auto";
+    advancedOpen;
 
   useEffect(() => {
     if (!open) return;
@@ -297,12 +314,18 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       }
       if (cancelled) return;
       setView(v);
-      const provider = v.values.llmProvider || "groq";
-      const catalog = llmModelsForProvider(provider);
-      const model = v.values.llmModel || defaultLlmModel(provider);
+      const provider = v.values.llmProvider || "auto";
+      const catalog =
+        provider === "auto" ? [] : llmModelsForProvider(provider);
+      const model =
+        provider === "auto"
+          ? v.values.llmModel || ""
+          : v.values.llmModel || defaultLlmModel(provider);
       setCustomLlmModel(
         Boolean(model) && !catalog.some((o) => o.value === model),
       );
+      setAdvancedOpen(provider !== "auto");
+      setMoreKeysOpen(false);
       setValues({
         llmProvider: provider,
         llmModel: model,
@@ -349,8 +372,9 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   }
 
   function onLlmProviderChange(next: string) {
-    const nextDefault = defaultLlmModel(next);
+    const nextDefault = next === "auto" ? "" : defaultLlmModel(next);
     setCustomLlmModel(false);
+    if (next !== "auto") setAdvancedOpen(true);
     setValues((s) => ({
       ...s,
       llmProvider: next,
@@ -361,15 +385,34 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     }));
   }
 
+  function hasAnyLlmKey(): boolean {
+    return (
+      !secretNeeded(view, secrets, "groqApiKey") ||
+      !secretNeeded(view, secrets, "openaiApiKey") ||
+      !secretNeeded(view, secrets, "llmApiKey") ||
+      !secretNeeded(view, secrets, "anthropicApiKey") ||
+      !secretNeeded(view, secrets, "geminiApiKey") ||
+      !secretNeeded(view, secrets, "sarvamApiKey") ||
+      Boolean((values.llmBaseUrl ?? "").trim()) ||
+      llmProvider === "ollama"
+    );
+  }
+
   function validateRequired(): string | null {
     if (!llmProvider) return "LLM provider is required.";
-    if (!(values.llmModel ?? "").trim()) return "LLM model is required.";
     if (!sttProvider) return "STT provider is required.";
     if (!ttsProvider) return "TTS provider is required.";
+    if (llmProvider !== "auto" && !(values.llmModel ?? "").trim()) {
+      return "LLM model is required when a specific provider is selected.";
+    }
     if (needsLlmBaseUrl && !(values.llmBaseUrl ?? "").trim()) {
       return "LLM base URL is required for OpenAI-compatible.";
     }
-    if (needsGroqKey && secretNeeded(view, secrets, "groqApiKey")) {
+    if (llmProvider === "auto") {
+      if (!hasAnyLlmKey()) {
+        return "Paste at least one LLM key (Groq works great for demos).";
+      }
+    } else if (needsGroqKey && secretNeeded(view, secrets, "groqApiKey")) {
       return "Groq API key is required.";
     }
     if (needsOpenAiKey && secretNeeded(view, secrets, "openaiApiKey")) {
@@ -463,6 +506,13 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         if (values[key] !== undefined) {
           patch[key] = values[key];
         }
+      }
+      // Demo default: keep Auto so the server picks from pasted keys.
+      if (!patch.llmProvider) patch.llmProvider = "auto";
+      if (!patch.sttProvider) patch.sttProvider = "auto";
+      if (!patch.ttsProvider) patch.ttsProvider = "auto";
+      if ((patch.llmProvider || "auto") === "auto") {
+        patch.llmModel = "";
       }
       if (llmProvider === "sarvam" && values.llmModel) {
         patch.sarvamLlmModel = values.llmModel;
@@ -617,7 +667,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               Settings
             </h2>
             <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
-              Bring your own keys. Applied to your live session only.
+              Paste keys — Auto picks the working stack. Advanced is optional.
             </p>
           </div>
           <button
@@ -660,258 +710,304 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               <>
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                    Providers
-                  </h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field id="llmProvider" label="LLM provider" required>
-                      <SelectInput
-                        id="llmProvider"
-                        value={llmProvider}
-                        required
-                        onChange={onLlmProviderChange}
-                        options={LLM_PROVIDER_OPTIONS}
-                      />
-                    </Field>
-                    <Field
-                      id="llmModel"
-                      label="LLM model"
-                      required
-                      hint={
-                        customLlmModel
-                          ? "Custom model id for this provider"
-                          : `Models for ${llmProvider}`
-                      }
-                    >
-                      {customLlmModel || llmProvider === "openai_compatible" ? (
-                        <div className="space-y-1.5">
-                          <SelectInput
-                            id="llmModel-preset"
-                            value={
-                              llmModelOptions.some(
-                                (o) => o.value === values.llmModel,
-                              )
-                                ? (values.llmModel ?? "")
-                                : "__custom__"
-                            }
-                            onChange={(v) => {
-                              if (v === "__custom__") {
-                                setCustomLlmModel(true);
-                                return;
-                              }
-                              setCustomLlmModel(false);
-                              setValue("llmModel", v);
-                            }}
-                            options={[
-                              ...llmModelOptions,
-                              { value: "__custom__", label: "Custom…" },
-                            ]}
-                          />
-                          {(customLlmModel ||
-                            !llmModelOptions.some(
-                              (o) => o.value === values.llmModel,
-                            )) && (
-                            <Input
-                              id="llmModel"
-                              required
-                              value={values.llmModel ?? ""}
-                              onChange={(e) =>
-                                setValue("llmModel", e.target.value)
-                              }
-                              placeholder="model id"
-                              className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                            />
-                          )}
-                        </div>
-                      ) : (
-                        <SelectInput
-                          id="llmModel"
-                          value={values.llmModel ?? ""}
-                          required
-                          onChange={(v) => {
-                            if (v === "__custom__") {
-                              setCustomLlmModel(true);
-                              return;
-                            }
-                            setValue("llmModel", v);
-                          }}
-                          options={[
-                            ...llmModelOptions,
-                            { value: "__custom__", label: "Custom…" },
-                          ]}
-                        />
-                      )}
-                    </Field>
-                    {needsLlmBaseUrl ? (
-                      <Field
-                        id="llmBaseUrl"
-                        label="LLM base URL"
-                        required
-                        hint="LM Studio / Together / custom OpenAI-compatible"
-                      >
-                        <Input
-                          id="llmBaseUrl"
-                          required
-                          value={values.llmBaseUrl ?? ""}
-                          onChange={(e) =>
-                            setValue("llmBaseUrl", e.target.value)
-                          }
-                          placeholder="http://127.0.0.1:1234/v1"
-                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                        />
-                      </Field>
-                    ) : null}
-                    {llmProvider === "ollama" ? (
-                      <Field
-                        id="llmBaseUrl"
-                        label="Ollama base URL"
-                        hint="Defaults to http://127.0.0.1:11434/v1 if blank"
-                      >
-                        <Input
-                          id="llmBaseUrl"
-                          value={values.llmBaseUrl ?? ""}
-                          onChange={(e) =>
-                            setValue("llmBaseUrl", e.target.value)
-                          }
-                          placeholder="http://127.0.0.1:11434/v1"
-                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                        />
-                      </Field>
-                    ) : null}
-                    {llmProvider === "openrouter" ? (
-                      <p className="text-[12px] font-medium text-mute sm:col-span-2">
-                        OpenRouter preset uses https://openrouter.ai/api/v1.
-                        set an LLM API key (or OpenAI key).
-                      </p>
-                    ) : null}
-                    <Field id="sttProvider" label="STT provider" required>
-                      <SelectInput
-                        id="sttProvider"
-                        value={sttProvider}
-                        required
-                        onChange={(v) => setValue("sttProvider", v)}
-                        options={STT_PROVIDER_OPTIONS}
-                      />
-                    </Field>
-                    <Field id="ttsProvider" label="TTS provider" required>
-                      <SelectInput
-                        id="ttsProvider"
-                        value={ttsProvider}
-                        required
-                        onChange={(v) => setValue("ttsProvider", v)}
-                        options={TTS_PROVIDER_OPTIONS}
-                      />
-                    </Field>
-                  </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                    API keys
+                    Demo keys
                   </h3>
                   <p className="text-[12px] font-medium text-mute">
-                    Your keys never go into the shared server vault. They live in
-                    this tab, then on the server only for your open WebSocket
-                    session.
+                    Auto mode picks whatever keys you paste — no model shopping
+                    required. Groq + Deepgram + Cartesia is the hosted demo
+                    path.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {needsGroqKey
+                    {showGroqKey
                       ? secretField(
                           "groqApiKey",
                           "Groq API key",
-                          "gsk_…",
-                          true,
-                        )
-                      : null}
-                    {showOpenAiKey || needsLlmCompatKey
-                      ? secretField(
-                          "openaiApiKey",
-                          "OpenAI API key",
-                          "sk-…",
-                          needsOpenAiKey,
-                        )
-                      : null}
-                    {needsLlmCompatKey || needsOpenRouterKey || needsGeminiKey
-                      ? secretField(
-                          "llmApiKey",
-                          "LLM API key",
-                          needsOpenRouterKey
-                            ? "OpenRouter key"
-                            : "Optional override",
-                          needsOpenRouterKey &&
-                            secretNeeded(view, secrets, "openaiApiKey"),
-                        )
-                      : null}
-                    {needsAnthropicKey
-                      ? secretField(
-                          "anthropicApiKey",
-                          "Anthropic API key",
-                          "sk-ant-…",
-                          true,
-                        )
-                      : null}
-                    {needsGeminiKey
-                      ? secretField(
-                          "geminiApiKey",
-                          "Gemini API key",
-                          "AIza…",
-                          secretNeeded(view, secrets, "llmApiKey"),
+                          "gsk_… — text + tools",
+                          llmProvider === "auto" || needsGroqKey,
                         )
                       : null}
                     {showDeepgramKey
                       ? secretField(
                           "deepgramApiKey",
                           "Deepgram API key",
-                          "Hosted STT",
+                          "Hosted listen (STT)",
                           needsDeepgramKey,
-                        )
-                      : null}
-                    {showAssemblyAiKey
-                      ? secretField(
-                          "assemblyAiApiKey",
-                          "AssemblyAI API key",
-                          "AssemblyAI",
-                          needsAssemblyAiKey,
                         )
                       : null}
                     {showCartesiaKey
                       ? secretField(
                           "cartesiaApiKey",
                           "Cartesia API key",
-                          "Hosted TTS",
+                          "Hosted speak (TTS)",
                           needsCartesiaKey,
                         )
                       : null}
-                    {showElevenLabsKey
-                      ? secretField(
-                          "elevenLabsApiKey",
-                          "ElevenLabs API key",
-                          "xi-…",
-                          needsElevenLabsKey,
-                        )
-                      : null}
-                    {needsSarvamKey || sttProvider === "auto" || ttsProvider === "auto"
-                      ? secretField(
-                          "sarvamApiKey",
-                          "Sarvam API key",
-                          "India BYOK",
-                          needsSarvamKey,
-                        )
-                      : null}
-                    {secretField(
-                      "githubToken",
-                      "GitHub token",
-                      "Optional, higher rate limits",
-                      false,
-                    )}
-                    {!needsAnthropicKey
-                      ? secretField(
-                          "anthropicApiKey",
-                          "Anthropic API key",
-                          "Optional / unused unless provider=anthropic",
-                          false,
-                        )
-                      : null}
                   </div>
+
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 text-left text-[12px] font-semibold text-mute transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                    aria-expanded={moreKeysOpen}
+                    onClick={() => setMoreKeysOpen((v) => !v)}
+                  >
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 shrink-0 transition-transform",
+                        moreKeysOpen && "rotate-180",
+                      )}
+                      aria-hidden
+                    />
+                    More keys (OpenAI, Anthropic, …)
+                  </button>
+                  {moreKeysOpen ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {showOpenAiKey
+                        ? secretField(
+                            "openaiApiKey",
+                            "OpenAI API key",
+                            "sk-…",
+                            needsOpenAiKey,
+                          )
+                        : null}
+                      {needsLlmCompatKey ||
+                      needsOpenRouterKey ||
+                      needsGeminiKey ||
+                      (moreKeysOpen && llmProvider === "auto")
+                        ? secretField(
+                            "llmApiKey",
+                            "LLM API key",
+                            needsOpenRouterKey
+                              ? "OpenRouter key"
+                              : "Optional override",
+                            needsOpenRouterKey &&
+                              secretNeeded(view, secrets, "openaiApiKey"),
+                          )
+                        : null}
+                      {showAnthropicKey
+                        ? secretField(
+                            "anthropicApiKey",
+                            "Anthropic API key",
+                            "sk-ant-…",
+                            needsAnthropicKey,
+                          )
+                        : null}
+                      {showGeminiKey
+                        ? secretField(
+                            "geminiApiKey",
+                            "Gemini API key",
+                            "AIza…",
+                            needsGeminiKey &&
+                              secretNeeded(view, secrets, "llmApiKey"),
+                          )
+                        : null}
+                      {showAssemblyAiKey
+                        ? secretField(
+                            "assemblyAiApiKey",
+                            "AssemblyAI API key",
+                            "AssemblyAI",
+                            needsAssemblyAiKey,
+                          )
+                        : null}
+                      {showElevenLabsKey
+                        ? secretField(
+                            "elevenLabsApiKey",
+                            "ElevenLabs API key",
+                            "xi-…",
+                            needsElevenLabsKey,
+                          )
+                        : null}
+                      {showSarvamKey
+                        ? secretField(
+                            "sarvamApiKey",
+                            "Sarvam API key",
+                            "India BYOK",
+                            needsSarvamKey,
+                          )
+                        : null}
+                      {secretField(
+                        "githubToken",
+                        "GitHub token",
+                        "Optional, higher rate limits",
+                        false,
+                      )}
+                    </div>
+                  ) : null}
+                </section>
+
+                <section className="space-y-3">
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-fill/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                    aria-expanded={advancedOpen}
+                    onClick={() => setAdvancedOpen((v) => !v)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
+                        Advanced providers & models
+                      </h3>
+                      <p className="mt-0.5 text-[12px] font-medium text-mute">
+                        {isAutoDemo
+                          ? "Leave on Auto unless you want a specific vendor."
+                          : "Pinned providers override Auto."}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={cn(
+                        "size-4 shrink-0 text-mute transition-transform",
+                        advancedOpen && "rotate-180",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                  {advancedOpen ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field id="llmProvider" label="LLM provider" required>
+                        <SelectInput
+                          id="llmProvider"
+                          value={llmProvider}
+                          required
+                          onChange={onLlmProviderChange}
+                          options={LLM_PROVIDER_OPTIONS}
+                        />
+                      </Field>
+                      {llmProvider !== "auto" ? (
+                        <Field
+                          id="llmModel"
+                          label="LLM model"
+                          required
+                          hint={
+                            customLlmModel
+                              ? "Custom model id for this provider"
+                              : `Models for ${llmProvider}`
+                          }
+                        >
+                          {customLlmModel ||
+                          llmProvider === "openai_compatible" ? (
+                            <div className="space-y-1.5">
+                              <SelectInput
+                                id="llmModel-preset"
+                                value={
+                                  llmModelOptions.some(
+                                    (o) => o.value === values.llmModel,
+                                  )
+                                    ? (values.llmModel ?? "")
+                                    : "__custom__"
+                                }
+                                onChange={(v) => {
+                                  if (v === "__custom__") {
+                                    setCustomLlmModel(true);
+                                    return;
+                                  }
+                                  setCustomLlmModel(false);
+                                  setValue("llmModel", v);
+                                }}
+                                options={[
+                                  ...llmModelOptions,
+                                  { value: "__custom__", label: "Custom…" },
+                                ]}
+                              />
+                              {(customLlmModel ||
+                                !llmModelOptions.some(
+                                  (o) => o.value === values.llmModel,
+                                )) && (
+                                <Input
+                                  id="llmModel"
+                                  required
+                                  value={values.llmModel ?? ""}
+                                  onChange={(e) =>
+                                    setValue("llmModel", e.target.value)
+                                  }
+                                  placeholder="model id"
+                                  className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <SelectInput
+                              id="llmModel"
+                              value={values.llmModel ?? ""}
+                              required
+                              onChange={(v) => {
+                                if (v === "__custom__") {
+                                  setCustomLlmModel(true);
+                                  return;
+                                }
+                                setValue("llmModel", v);
+                              }}
+                              options={[
+                                ...llmModelOptions,
+                                { value: "__custom__", label: "Custom…" },
+                              ]}
+                            />
+                          )}
+                        </Field>
+                      ) : (
+                        <p className="self-end text-[12px] font-medium text-mute sm:pb-2">
+                          Auto picks the first keyed LLM and its default model.
+                        </p>
+                      )}
+                      {needsLlmBaseUrl ? (
+                        <Field
+                          id="llmBaseUrl"
+                          label="LLM base URL"
+                          required
+                          hint="LM Studio / Together / custom OpenAI-compatible"
+                        >
+                          <Input
+                            id="llmBaseUrl"
+                            required
+                            value={values.llmBaseUrl ?? ""}
+                            onChange={(e) =>
+                              setValue("llmBaseUrl", e.target.value)
+                            }
+                            placeholder="http://127.0.0.1:1234/v1"
+                            className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                          />
+                        </Field>
+                      ) : null}
+                      {llmProvider === "ollama" ? (
+                        <Field
+                          id="llmBaseUrl"
+                          label="Ollama base URL"
+                          hint="Defaults to http://127.0.0.1:11434/v1 if blank"
+                        >
+                          <Input
+                            id="llmBaseUrl"
+                            value={values.llmBaseUrl ?? ""}
+                            onChange={(e) =>
+                              setValue("llmBaseUrl", e.target.value)
+                            }
+                            placeholder="http://127.0.0.1:11434/v1"
+                            className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
+                          />
+                        </Field>
+                      ) : null}
+                      {llmProvider === "openrouter" ? (
+                        <p className="text-[12px] font-medium text-mute sm:col-span-2">
+                          OpenRouter preset uses https://openrouter.ai/api/v1.
+                          Set an LLM API key (or OpenAI key).
+                        </p>
+                      ) : null}
+                      <Field id="sttProvider" label="STT provider" required>
+                        <SelectInput
+                          id="sttProvider"
+                          value={sttProvider}
+                          required
+                          onChange={(v) => setValue("sttProvider", v)}
+                          options={STT_PROVIDER_OPTIONS}
+                        />
+                      </Field>
+                      <Field id="ttsProvider" label="TTS provider" required>
+                        <SelectInput
+                          id="ttsProvider"
+                          value={ttsProvider}
+                          required
+                          onChange={(v) => setValue("ttsProvider", v)}
+                          options={TTS_PROVIDER_OPTIONS}
+                        />
+                      </Field>
+                    </div>
+                  ) : null}
                 </section>
 
                 {showBrowserLiteHint ? (

@@ -39,6 +39,15 @@ function send(socket: WebSocket, event: ServerEvent): void {
   }
 }
 
+function displayProviderId(
+  preferred: string | undefined,
+  resolvedName: string,
+): string {
+  const p = (preferred || "auto").trim().toLowerCase().replace(/_/g, "-");
+  if (!p || p === "auto") return "auto";
+  return resolvedName;
+}
+
 function emitProviders(
   socket: WebSocket,
   stt: SttProvider,
@@ -47,15 +56,25 @@ function emitProviders(
   path: ReturnType<typeof resolveProviders>["path"],
   llmModel: string,
   vault: SessionVault,
+  overrides: { stt?: string; tts?: string; llm?: string },
 ): void {
   const merged = mergeProviderEnv(baseProviderEnv(), vault);
   withProviderEnv(merged, () => {
     send(socket, {
       type: "providers",
       path,
-      stt: stt.name,
-      tts: tts.name,
-      llm: llm.name,
+      stt: displayProviderId(
+        overrides.stt ?? vault.values.sttProvider,
+        stt.name,
+      ),
+      tts: displayProviderId(
+        overrides.tts ?? vault.values.ttsProvider,
+        tts.name,
+      ),
+      llm: displayProviderId(
+        overrides.llm ?? vault.values.llmProvider,
+        llm.name,
+      ),
       llmModel,
       available: listProviderCatalog({ offerByok: true }),
     });
@@ -167,6 +186,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         bundle.path,
         bundle.llmModel ?? "",
         vault,
+        overrides,
       );
     };
 

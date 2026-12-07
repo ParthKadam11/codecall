@@ -68,6 +68,13 @@ function normalizeId(id: string): string {
   return id.trim().toLowerCase().replace(/_/g, "-");
 }
 
+/** When LLM is on auto, ignore a pinned model id — each maker uses its own default. */
+function effectiveLlmModel(fallback: string): string {
+  const pref = normalizeId(pe().llmProvider || "auto");
+  if (pref === "auto" || !pref) return fallback;
+  return (pe().llmModel || "").trim() || fallback;
+}
+
 function resolveOpenAiCompatible(
   name: string,
   defaultBase: string,
@@ -81,10 +88,9 @@ function resolveOpenAiCompatible(
     pe().openaiApiKey ||
     pe().groqApiKey ||
     "local";
-  const model =
-    pe().llmModel ||
-    defaultModel ||
-    (name === "openai" ? "gpt-4o-mini" : "llama3.2");
+  const model = effectiveLlmModel(
+    defaultModel || (name === "openai" ? "gpt-4o-mini" : "llama3.2"),
+  );
   return new OpenAiCompatibleLlmProvider({
     name,
     baseUrl,
@@ -152,7 +158,10 @@ function makePiper(): TtsProvider | null {
 
 function makeGroq(): LlmProvider | null {
   return pe().groqApiKey
-    ? new GroqLlmProvider(pe().groqApiKey, pe().llmModel)
+    ? new GroqLlmProvider(
+        pe().groqApiKey,
+        effectiveLlmModel("openai/gpt-oss-20b"),
+      )
     : null;
 }
 
@@ -173,7 +182,7 @@ function makeOpenRouter(): LlmProvider | null {
     name: "openrouter",
     baseUrl: OPENROUTER_BASE,
     apiKey: key,
-    model: pe().llmModel || "openai/gpt-4o-mini",
+    model: effectiveLlmModel("openai/gpt-4o-mini"),
     extraHeaders: {
       "HTTP-Referer": "https://codecall.app",
       "X-Title": "CodeCall",
@@ -189,7 +198,7 @@ function makeOllama(): LlmProvider | null {
     name: "ollama",
     baseUrl: base,
     apiKey: pe().llmApiKey || "ollama",
-    model: pe().llmModel || "llama3.2",
+    model: effectiveLlmModel("llama3.2"),
   });
 }
 
@@ -197,7 +206,7 @@ function makeAnthropic(): LlmProvider | null {
   if (!pe().anthropicApiKey) return null;
   return new AnthropicLlmProvider(
     pe().anthropicApiKey,
-    pe().llmModel || "claude-sonnet-4-5",
+    effectiveLlmModel("claude-sonnet-4-5"),
   );
 }
 
@@ -208,7 +217,7 @@ function makeGemini(): LlmProvider | null {
     name: "gemini",
     baseUrl: GEMINI_OPENAI_BASE,
     apiKey: key,
-    model: pe().llmModel || "gemini-2.0-flash",
+    model: effectiveLlmModel("gemini-2.0-flash"),
   });
 }
 
@@ -273,6 +282,13 @@ export function listProviderCatalog(opts?: {
     Boolean(pe().sarvamApiKey);
   return [
     {
+      id: "auto",
+      kind: "stt",
+      label: "Auto",
+      available: true,
+      pathHint: "hosted",
+    },
+    {
       id: "deepgram",
       kind: "stt",
       label: "Deepgram",
@@ -322,6 +338,13 @@ export function listProviderCatalog(opts?: {
       pathHint: "stub",
     },
     {
+      id: "auto",
+      kind: "tts",
+      label: "Auto",
+      available: true,
+      pathHint: "hosted",
+    },
+    {
       id: "cartesia",
       kind: "tts",
       label: "Cartesia",
@@ -369,6 +392,13 @@ export function listProviderCatalog(opts?: {
       label: "Stub TTS",
       available: !byok && !hasTts,
       pathHint: "stub",
+    },
+    {
+      id: "auto",
+      kind: "llm",
+      label: "Auto",
+      available: true,
+      pathHint: "hosted",
     },
     {
       id: "groq",
@@ -442,43 +472,57 @@ export function listProviderCatalog(opts?: {
   ];
 }
 
-export function resolveLlm(preferredId?: string): LlmProvider {
-  const id = normalizeId(preferredId || pe().llmProvider || "groq");
+function autoLlm(): LlmProvider {
+  return (
+    makeGroq() ??
+    makeOpenAi() ??
+    makeOpenRouter() ??
+    makeAnthropic() ??
+    makeGemini() ??
+    makeOpenAiCompatible() ??
+    makeSarvamLlm() ??
+    new StubLlmProvider()
+  );
+}
 
+export function resolveLlm(preferredId?: string): LlmProvider {
+  const id = normalizeId(preferredId || pe().llmProvider || "auto");
+
+  if (id === "auto" || !id) {
+    return autoLlm();
+  }
   if (id === "openai-compatible" || id === "openai_compatible") {
-    return makeOpenAiCompatible() ?? new StubLlmProvider();
+    return makeOpenAiCompatible() ?? autoLlm();
   }
   if (id === "openai") {
-    return makeOpenAi() ?? new StubLlmProvider();
+    return makeOpenAi() ?? autoLlm();
   }
   if (id === "openrouter") {
-    return makeOpenRouter() ?? new StubLlmProvider();
+    return makeOpenRouter() ?? autoLlm();
   }
   if (id === "ollama") {
-    return makeOllama() ?? new StubLlmProvider();
+    return makeOllama() ?? autoLlm();
   }
   if (id === "anthropic") {
-    return makeAnthropic() ?? new StubLlmProvider();
+    return makeAnthropic() ?? autoLlm();
   }
   if (id === "gemini") {
-    return makeGemini() ?? new StubLlmProvider();
+    return makeGemini() ?? autoLlm();
   }
   if (id === "sarvam") {
-    return makeSarvamLlm() ?? new StubLlmProvider();
+    return makeSarvamLlm() ?? autoLlm();
   }
   if (id === "stub-llm" || id === "stub") {
     return new StubLlmProvider();
   }
   if (id === "groq") {
-    return (
-      makeGroq() ?? makeOpenAiCompatible() ?? new StubLlmProvider()
-    );
+    return makeGroq() ?? autoLlm();
   }
 
   if (pe().llmBaseUrl) {
     return resolveOpenAiCompatible(id, pe().llmBaseUrl);
   }
-  return makeGroq() ?? new StubLlmProvider();
+  return autoLlm();
 }
 
 function autoStt(): SttProvider {
@@ -679,7 +723,7 @@ export function providersSnapshot(overrides?: {
     envDefaults: {
       stt: pe().sttProvider || "auto",
       tts: pe().ttsProvider || "auto",
-      llm: pe().llmProvider || "groq",
+      llm: pe().llmProvider || "auto",
     },
     caps: voiceProvidersConfigured(),
   };

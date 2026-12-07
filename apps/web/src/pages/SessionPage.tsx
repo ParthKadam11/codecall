@@ -225,11 +225,8 @@ export function SessionPage() {
       ? window.matchMedia("(max-width: 767px)").matches
       : false,
   );
-  const [providersOpen, setProvidersOpen] = useState(() =>
-    typeof window !== "undefined"
-      ? !window.matchMedia("(max-width: 767px)").matches
-      : true,
-  );
+  // Collapsed by default — Auto uses whatever keys are in Settings.
+  const [providersOpen, setProvidersOpen] = useState(false);
   const providersAppliedRef = useRef(false);
   const credentialsPushedRef = useRef(false);
   const credentialsAckRef = useRef(false);
@@ -464,7 +461,8 @@ export function SessionPage() {
     if (providersAppliedRef.current || !credentialsAckRef.current) return;
     providersAppliedRef.current = true;
     const stored = readStoredProviders();
-    if (!stored) return;
+    // Prefer Auto unless the visitor explicitly pinned vendors.
+    const wants = stored ?? { stt: "auto", tts: "auto", llm: "auto" };
     const canUse = (kind: "stt" | "tts" | "llm", id?: string) => {
       if (!id || id.startsWith("stub")) return false;
       return available.some(
@@ -476,17 +474,33 @@ export function SessionPage() {
       );
     };
     const patch = {
-      ...(canUse("stt", stored.stt) && stored.stt !== current.stt
-        ? { stt: stored.stt }
+      ...(canUse("stt", wants.stt) && wants.stt !== current.stt
+        ? { stt: wants.stt }
         : {}),
-      ...(canUse("tts", stored.tts) && stored.tts !== current.tts
-        ? { tts: stored.tts }
+      ...(canUse("tts", wants.tts) && wants.tts !== current.tts
+        ? { tts: wants.tts }
         : {}),
-      ...(canUse("llm", stored.llm) && stored.llm !== current.llm
-        ? { llm: stored.llm }
+      ...(canUse("llm", wants.llm) && wants.llm !== current.llm
+        ? { llm: wants.llm }
         : {}),
     };
-    if (Object.keys(patch).length === 0) return;
+    if (Object.keys(patch).length === 0) {
+      // First visit: pin Auto so resolve uses vault keys, not env defaults.
+      if (!stored) {
+        try {
+          client.send({
+            type: "set_providers",
+            stt: "auto",
+            tts: "auto",
+            llm: "auto",
+          });
+          storeProviders({ stt: "auto", tts: "auto", llm: "auto" });
+        } catch {
+          /* socket race */
+        }
+      }
+      return;
+    }
     try {
       client.send({ type: "set_providers", ...patch });
     } catch {
@@ -1301,7 +1315,7 @@ export function SessionPage() {
                   Providers
                 </h2>
                 <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
-                  Choose listen, speak, and model. Keys come from Settings.
+                  Auto uses your Settings keys. Expand only to pin a vendor.
                 </p>
               </div>
               <ChevronDown
@@ -1316,8 +1330,8 @@ export function SessionPage() {
               <div id="providers-section-body" className="flex flex-col gap-2">
                 {!keysReady ? (
                   <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
-                    Bring your own LLM key in Settings before you ask. CodeCall
-                    does not host model spend.
+                    Paste a Groq (or other LLM) key in Settings — Auto selects
+                    it. CodeCall does not host model spend.
                   </p>
                 ) : null}
                 <ProviderPicker

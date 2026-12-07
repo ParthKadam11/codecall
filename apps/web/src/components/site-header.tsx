@@ -2,6 +2,7 @@ import { Settings } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "../lib/cn";
+import { AuthButton } from "./AuthButton";
 import { BrandMark } from "./BrandMark";
 import { SettingsModal } from "./SettingsModal";
 import { ThemeToggle } from "./ThemeToggle";
@@ -69,7 +70,8 @@ export function SiteHeader() {
             </nav>
 
             {showAppChrome ? (
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <AuthButton />
                 <ThemeToggle className="size-8" />
                 <button
                   type="button"

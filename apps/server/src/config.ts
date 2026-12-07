@@ -70,6 +70,12 @@ export const env = {
   elevenLabsModelId: process.env.ELEVENLABS_MODEL_ID ?? "eleven_turbo_v2_5",
   whisperUrl: process.env.WHISPER_URL ?? "",
   piperUrl: process.env.PIPER_URL ?? "",
+  /** Google Identity Services client ID (GIS). Empty disables sign-in. */
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
+  /** HMAC secret for session cookies. */
+  sessionSecret: process.env.SESSION_SECRET ?? "",
+  /** AES key material for per-user wallet secrets at rest. */
+  walletMasterKey: process.env.WALLET_MASTER_KEY ?? "",
 };
 
 export function openRouterKey(): string {

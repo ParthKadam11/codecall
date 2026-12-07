@@ -60,6 +60,10 @@ import {
   type TurnMeta,
 } from "../lib/session";
 import {
+  getSessionToken,
+  subscribeAuth,
+} from "../lib/auth";
+import {
   hasLlmCredentialsReady,
   subscribeSessionCredentials,
   toSetCredentialsEvent,
@@ -500,6 +504,14 @@ export function SessionPage() {
       onStatus: (status) => {
         setWsStatus(status);
         if (status === "open") {
+          const token = getSessionToken();
+          if (token) {
+            try {
+              client.send({ type: "auth", token });
+            } catch {
+              /* race */
+            }
+          }
           // Push browser-local keys into the session vault before voice/providers.
           pushSessionCredentials(client);
           // Empty draft: nothing to push — still allow provider restore.
@@ -521,11 +533,20 @@ export function SessionPage() {
             code === "voice_unavailable" ||
             code === "llm_budget" ||
             code === "llm_credentials" ||
-            code === "rate_limited"
+            code === "rate_limited" ||
+            code === "stt_connect_failed" ||
+            code === "auth_failed"
           ) {
             setDegradeHint(event.message);
           }
-          if (code === "voice_unavailable" || code === "llm_budget") {
+          if (
+            code === "voice_unavailable" ||
+            code === "llm_budget" ||
+            code === "stt_stub" ||
+            code === "tts_stub" ||
+            code === "stt_connect_failed" ||
+            code === "browser_lite"
+          ) {
             forceClearLocal();
             setCallState("idle");
           }
@@ -668,6 +689,20 @@ export function SessionPage() {
         /* ack arrives via onCredentials */
       } else {
         credentialsAckRef.current = true;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return subscribeAuth(() => {
+      const token = getSessionToken();
+      if (!token || !sessionRef.current) return;
+      try {
+        sessionRef.current.send({ type: "auth", token });
+        providersAppliedRef.current = false;
+        credentialsAckRef.current = false;
+      } catch {
+        /* socket closed */
       }
     });
   }, []);
@@ -861,18 +896,41 @@ export function SessionPage() {
       startBrowserLite();
       return;
     }
+    if (
+      providerSel?.stt?.startsWith("stub") ||
+      providerSel?.tts?.startsWith("stub")
+    ) {
+      setError(
+        "Voice providers are not ready. Sign in with Google and save keys in Settings, then try Start again.",
+      );
+      return;
+    }
     setError(null);
     setDegradeHint(null);
     setVoiceStarting(true);
-    setCallState("listening");
     setPartial("");
     try {
       stopMic();
       stopLiteListen();
       stopPlayback();
+      const token = getSessionToken();
+      if (token) {
+        try {
+          sessionRef.current?.send({ type: "auth", token });
+        } catch {
+          /* ignore */
+        }
+      }
       // Re-push browser keys so voice never starts against an empty vault.
-      pushSessionCredentials();
+      pushSessionCredentials(undefined, { force: true });
+      // Brief yield so set_credentials / auth apply before start_call.
+      await new Promise((r) => setTimeout(r, 80));
       await playerRef.current?.unlock();
+      sessionRef.current?.send({
+        type: "start_call",
+        repoId: repo.repoId,
+        mode: "voice",
+      });
       const mic = await startMicPcm((pcm) => {
         sessionRef.current?.send({
           type: "audio",
@@ -882,11 +940,6 @@ export function SessionPage() {
       });
       micRef.current = mic;
       setMicLive(true);
-      sessionRef.current?.send({
-        type: "start_call",
-        repoId: repo.repoId,
-        mode: "voice",
-      });
       setVoiceStarting(false);
       triggerImpact();
       armCoyote(bargeCoyoteRef, COYOTE_MS * 2);

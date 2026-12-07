@@ -1,7 +1,9 @@
 import { ClientEventSchema, type ServerEvent } from "@codecall/shared";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
+import { verifySession } from "../auth/session.js";
 import { budget } from "../budget.js";
+import { clientIp as requestClientIp } from "../clientIp.js";
 import { env } from "../config.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
 import {
@@ -25,11 +27,11 @@ import type {
   SttProvider,
   TtsProvider,
 } from "../providers/types.js";
-import { clientIp as requestClientIp } from "../clientIp.js";
 import {
   credentialsWriteRateLimit,
   voiceStartRateLimit,
 } from "../rateLimit.js";
+import { applyWalletToVault, updateWallet } from "../wallet/store.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
@@ -77,12 +79,33 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let maxCallTimer: ReturnType<typeof setTimeout> | null = null;
     const history: LlmMessage[] = [];
     const vault = emptySessionVault();
+    let walletUserId: string | null = null;
+
+    const cookieHeader = req.headers.cookie ?? "";
+    const cookieMatch = /(?:^|;\s*)codecall_session=([^;]+)/.exec(cookieHeader);
+    const cookieToken = cookieMatch
+      ? decodeURIComponent(cookieMatch[1]!)
+      : null;
+    const bootSession = verifySession(cookieToken);
+    if (bootSession) {
+      walletUserId = bootSession.uid;
+      applyWalletToVault(bootSession.uid, vault);
+    }
 
     let bundle = resolveProviders(undefined, vault);
     let llm = bundle.llmProvider;
     let stt = bundle.sttProvider;
     let tts = bundle.ttsProvider;
     const overrides: { stt?: string; tts?: string; llm?: string } = {};
+    if (vault.values.sttProvider) overrides.stt = vault.values.sttProvider;
+    if (vault.values.ttsProvider) overrides.tts = vault.values.ttsProvider;
+    if (vault.values.llmProvider) overrides.llm = vault.values.llmProvider;
+    if (overrides.stt || overrides.tts || overrides.llm) {
+      bundle = resolveProviders(overrides, vault);
+      llm = bundle.llmProvider;
+      stt = bundle.sttProvider;
+      tts = bundle.ttsProvider;
+    }
 
     const clearMaxCallTimer = () => {
       if (maxCallTimer) {
@@ -236,6 +259,28 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       const event = parsed.data;
 
       switch (event.type) {
+        case "auth": {
+          const session = verifySession(event.token);
+          if (!session) {
+            send(socket, {
+              type: "error",
+              code: "auth_failed",
+              message: "Sign-in expired. Sign in with Google again.",
+              recoverable: true,
+            });
+            break;
+          }
+          walletUserId = session.uid;
+          wipeSessionVault(vault);
+          applyWalletToVault(session.uid, vault);
+          if (vault.values.sttProvider) overrides.stt = vault.values.sttProvider;
+          if (vault.values.ttsProvider) overrides.tts = vault.values.ttsProvider;
+          if (vault.values.llmProvider) overrides.llm = vault.values.llmProvider;
+          refreshBundle();
+          emitCredentials(socket, vault);
+          pushProviders();
+          break;
+        }
         case "set_credentials": {
           // Idempotent reconnect/start pushes shouldn't burn the bucket.
           const incomingSecrets = event.secrets ?? {};
@@ -289,6 +334,17 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
             overrides.llm = vault.values.llmProvider;
           }
           refreshBundle();
+          if (walletUserId) {
+            // Persist BYOK into the signed-in wallet (encrypted at rest).
+            try {
+              updateWallet(walletUserId, {
+                ...(event.secrets ?? {}),
+                ...(event.values ?? {}),
+              });
+            } catch {
+              /* non-fatal */
+            }
+          }
           emitCredentials(socket, vault);
           pushProviders();
           break;
@@ -382,17 +438,54 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         case "start_call": {
           activeRepoId = event.repoId.toLowerCase();
           if (event.mode === "voice") {
+            refreshBundle();
+            if (stt.name === "browser-lite" || tts.name === "browser-lite") {
+              send(socket, {
+                type: "error",
+                code: "browser_lite",
+                message:
+                  "Browser lite is client Web Speech — use the Lite / Start path in the UI (not server mic PCM).",
+                recoverable: true,
+              });
+              send(socket, { type: "state", state: "idle" });
+              break;
+            }
+            if (stt.name === "stub-stt") {
+              send(socket, {
+                type: "error",
+                code: "stt_stub",
+                message: walletUserId
+                  ? "No STT key in your wallet. Open Settings, add Deepgram/AssemblyAI/OpenAI, Save."
+                  : "No STT configured. Sign in with Google or open Settings and add your speech key.",
+                recoverable: true,
+              });
+              send(socket, { type: "state", state: "idle" });
+              break;
+            }
+            if (tts.name === "stub-tts") {
+              send(socket, {
+                type: "error",
+                code: "tts_stub",
+                message: walletUserId
+                  ? "No TTS key in your wallet. Open Settings, add Cartesia/ElevenLabs/OpenAI, Save."
+                  : "No TTS configured. Sign in with Google or open Settings and add your voice key.",
+                recoverable: true,
+              });
+              send(socket, { type: "state", state: "idle" });
+              break;
+            }
+
             const rl = voiceStartRateLimit(clientIp);
             if (!rl.ok) {
               degradeToText(
                 `Too many voice starts. Retry in ${rl.retryAfterSec}s.`,
               );
-              return;
+              break;
             }
             const gate = budget.canStartVoice();
             if (!gate.ok) {
               degradeToText(gate.reason);
-              return;
+              break;
             }
             budget.acquireVoiceSlot();
             voiceHeld = true;
@@ -416,23 +509,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   });
                 },
               });
-              if (stt.name === "browser-lite" || tts.name === "browser-lite") {
-                send(socket, {
-                  type: "error",
-                  code: "browser_lite",
-                  message:
-                    "Browser lite is client Web Speech — use the Lite / Start path in the UI (not server mic PCM).",
-                  recoverable: true,
-                });
-              } else if (stt.name === "stub-stt") {
-                send(socket, {
-                  type: "error",
-                  code: "stt_stub",
-                  message:
-                    "No STT configured. Open Settings and add your Deepgram, AssemblyAI, OpenAI, or Whisper credentials.",
-                  recoverable: true,
-                });
-              } else if (stt.name === "openai") {
+              if (stt.name === "openai") {
                 send(socket, {
                   type: "error",
                   code: "stt_byok",
@@ -457,15 +534,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   recoverable: true,
                 });
               }
-              if (tts.name === "stub-tts") {
-                send(socket, {
-                  type: "error",
-                  code: "tts_stub",
-                  message:
-                    "No TTS configured. Open Settings and add your Cartesia, ElevenLabs, OpenAI, or Piper credentials.",
-                  recoverable: true,
-                });
-              } else if (tts.name === "openai") {
+              if (tts.name === "openai") {
                 send(socket, {
                   type: "error",
                   code: "tts_byok",

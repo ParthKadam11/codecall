@@ -8,11 +8,14 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { getCachedUser } from "../lib/auth";
 import {
+  clearSessionSecrets,
   getSessionCredentialDraft,
   getSessionSecrets,
   saveSessionCredentialDraft,
 } from "../lib/sessionCredentials";
+import { fetchWallet, saveWallet } from "../lib/walletApi";
 import {
   CARTESIA_MODELS,
   defaultLlmModel,
@@ -257,42 +260,73 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setLoading(true);
     setError(null);
     setOk(null);
     setSecrets({});
     setCustomLlmModel(false);
-    const v = draftAsView();
-    setView(v);
-    const provider = v.values.llmProvider || "groq";
-    const catalog = llmModelsForProvider(provider);
-    const model = v.values.llmModel || defaultLlmModel(provider);
-    setCustomLlmModel(
-      Boolean(model) && !catalog.some((o) => o.value === model),
-    );
-    setValues({
-      llmProvider: provider,
-      llmModel: model,
-      llmBaseUrl: v.values.llmBaseUrl,
-      sttProvider: v.values.sttProvider || "auto",
-      ttsProvider: v.values.ttsProvider || "auto",
-      cartesiaVoiceId: v.values.cartesiaVoiceId,
-      cartesiaModel: v.values.cartesiaModel,
-      openaiBaseUrl: v.values.openaiBaseUrl,
-      openaiTtsModel: v.values.openaiTtsModel,
-      openaiTtsVoice: v.values.openaiTtsVoice,
-      sarvamBaseUrl: v.values.sarvamBaseUrl,
-      sarvamLlmModel: v.values.sarvamLlmModel,
-      sarvamSttModel: v.values.sarvamSttModel,
-      sarvamTtsModel: v.values.sarvamTtsModel,
-      sarvamTtsSpeaker: v.values.sarvamTtsSpeaker,
-      sarvamLanguageCode: v.values.sarvamLanguageCode,
-      elevenLabsVoiceId: v.values.elevenLabsVoiceId,
-      elevenLabsModelId: v.values.elevenLabsModelId,
-      whisperUrl: v.values.whisperUrl,
-      piperUrl: v.values.piperUrl,
-    });
-    setLoading(false);
+
+    void (async () => {
+      let v = draftAsView();
+      const signedIn = Boolean(getCachedUser());
+      if (signedIn) {
+        try {
+          const wallet = await fetchWallet();
+          if (cancelled) return;
+          // Merge wallet masks + values over local draft for the form.
+          v = {
+            ...v,
+            secrets: { ...v.secrets, ...wallet.secrets },
+            values: {
+              ...v.values,
+              ...Object.fromEntries(
+                Object.entries(wallet.values).filter(
+                  ([, val]) => typeof val === "string",
+                ),
+              ),
+            },
+          };
+        } catch {
+          /* fall back to local draft */
+        }
+      }
+      if (cancelled) return;
+      setView(v);
+      const provider = v.values.llmProvider || "groq";
+      const catalog = llmModelsForProvider(provider);
+      const model = v.values.llmModel || defaultLlmModel(provider);
+      setCustomLlmModel(
+        Boolean(model) && !catalog.some((o) => o.value === model),
+      );
+      setValues({
+        llmProvider: provider,
+        llmModel: model,
+        llmBaseUrl: v.values.llmBaseUrl,
+        sttProvider: v.values.sttProvider || "auto",
+        ttsProvider: v.values.ttsProvider || "auto",
+        cartesiaVoiceId: v.values.cartesiaVoiceId,
+        cartesiaModel: v.values.cartesiaModel,
+        openaiBaseUrl: v.values.openaiBaseUrl,
+        openaiTtsModel: v.values.openaiTtsModel,
+        openaiTtsVoice: v.values.openaiTtsVoice,
+        sarvamBaseUrl: v.values.sarvamBaseUrl,
+        sarvamLlmModel: v.values.sarvamLlmModel,
+        sarvamSttModel: v.values.sarvamSttModel,
+        sarvamTtsModel: v.values.sarvamTtsModel,
+        sarvamTtsSpeaker: v.values.sarvamTtsSpeaker,
+        sarvamLanguageCode: v.values.sarvamLanguageCode,
+        elevenLabsVoiceId: v.values.elevenLabsVoiceId,
+        elevenLabsModelId: v.values.elevenLabsModelId,
+        whisperUrl: v.values.whisperUrl,
+        piperUrl: v.values.piperUrl,
+      });
+      setLoading(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   useEffect(() => {
@@ -429,12 +463,53 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       if (llmProvider === "sarvam" && values.llmModel) {
         patch.sarvamLlmModel = values.llmModel;
       }
-      saveSessionCredentialDraft(patch);
-      setView(draftAsView());
-      setSecrets({});
-      setOk(
-        "Saved in this browser. Keys stay on your device and are sent only for the live session connection.",
-      );
+
+      const signedIn = Boolean(getCachedUser());
+      if (signedIn) {
+        const wallet = await saveWallet(patch);
+        // Keep provider prefs locally; secrets live encrypted in the wallet.
+        saveSessionCredentialDraft({
+          ...Object.fromEntries(
+            Object.entries(patch).filter(
+              ([k, v]) =>
+                typeof v === "string" &&
+                ![
+                  "githubToken",
+                  "groqApiKey",
+                  "openaiApiKey",
+                  "anthropicApiKey",
+                  "geminiApiKey",
+                  "llmApiKey",
+                  "deepgramApiKey",
+                  "cartesiaApiKey",
+                  "sarvamApiKey",
+                  "assemblyAiApiKey",
+                  "elevenLabsApiKey",
+                ].includes(k),
+            ),
+          ),
+        });
+        clearSessionSecrets();
+        setView({
+          writeProtected: false,
+          secrets: wallet.secrets,
+          values: {
+            ...draftAsView().values,
+            ...wallet.values,
+          },
+        });
+        setSecrets({});
+        setOk(
+          "Saved to your Google-linked key wallet (encrypted on the server). Voice sessions load them automatically.",
+        );
+      } else {
+        saveSessionCredentialDraft(patch);
+        setView(draftAsView());
+        setSecrets({});
+        setOk(
+          "Saved in this browser. Sign in with Google to keep keys in your wallet across devices.",
+        );
+      }
       onSaved?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
@@ -540,6 +615,21 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           noValidate
         >
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-4">
+                {getCachedUser() ? (
+                  <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
+                    Signed in as{" "}
+                    <span className="text-ink">
+                      {getCachedUser()?.email}
+                    </span>
+                    . Keys save to your encrypted wallet and load on every
+                    session — no re-typing for voice.
+                  </p>
+                ) : (
+                  <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
+                    Sign in with Google (header) to store provider keys in your
+                    wallet. Until then, keys stay in this browser only.
+                  </p>
+                )}
             {loading ? (
               <p className="flex items-center gap-2 text-[13px] text-mute">
                 <LoaderCircle className="size-4 animate-spin" aria-hidden />

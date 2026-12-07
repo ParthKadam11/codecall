@@ -216,6 +216,11 @@ export const ClientEventSchema = z.discriminatedUnion("type", [
     llm: z.string().min(1).optional(),
   }),
   z.object({
+    type: z.literal("auth"),
+    /** Session token from Google sign-in (loads encrypted key wallet into vault). */
+    token: z.string().min(1),
+  }),
+  z.object({
     type: z.literal("set_credentials"),
     /** Wipe the session vault before applying this patch. */
     clear: z.boolean().optional(),

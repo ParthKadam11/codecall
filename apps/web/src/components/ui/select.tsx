@@ -22,8 +22,8 @@ type SelectProps = {
 };
 
 const triggerSize = {
-  sm: "h-9 rounded-xl px-3 text-[13px]",
-  md: "h-10 rounded-2xl px-3.5 text-[14px]",
+  sm: "h-9 rounded-lg px-3 text-[13px]",
+  md: "h-10 rounded-lg px-3.5 text-[14px]",
 } as const;
 
 /**

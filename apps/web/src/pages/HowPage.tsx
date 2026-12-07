@@ -4,17 +4,29 @@ import { Button } from "../components/ui/button";
 import { staggerContainer, staggerItem } from "../lib/motion";
 
 const rows = [
-  ["Keys", "Bring your own LLM and voice keys. They bind to your live session only."],
-  ["Index", "We pull a public GitHub tarball and cache it by commit SHA. No reckless full clones."],
-  ["Ask", "Voice and text share the same tools, history, and cite rules."],
-  ["Cite", "Answers only name files and lines that exist in the indexed tree."],
+  [
+    "Keys",
+    "Bring your own LLM and voice keys. They stay on the server for your live session.",
+  ],
+  [
+    "Index",
+    "We pull a public GitHub tarball and cache it by commit SHA. No reckless full clones.",
+  ],
+  [
+    "Ask",
+    "Voice and text share the same tools, history, and cite rules.",
+  ],
+  [
+    "Cite",
+    "Answers only name files and lines that exist in the indexed tree.",
+  ],
 ] as const;
 
 export function HowPage() {
   const reduce = useReducedMotion();
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-16 sm:px-6 sm:py-20">
+    <main className="shell max-w-2xl py-16 sm:py-20">
       <motion.div
         variants={staggerContainer}
         initial={reduce ? false : "initial"}
@@ -24,17 +36,17 @@ export function HowPage() {
           Product
         </motion.p>
         <motion.h1
-          className="type-title mt-3 text-[clamp(2.25rem,5vw,2.75rem)] text-ink"
+          className="type-title mt-3 text-[clamp(2.25rem,5vw,2.85rem)] text-ink"
           variants={staggerItem}
         >
           How CodeCall works
         </motion.h1>
         <motion.p
-          className="type-body mt-4 max-w-lg text-[17px] text-mute"
+          className="type-body mt-4 max-w-lg text-[16px] text-mute"
           variants={staggerItem}
         >
-          Bring your own keys, then talk or text. Grounded replies stay short;
-          secrets live only on your live session.
+          Bring your own keys, then talk or type. Replies stay short. Secrets
+          never leave your server.
         </motion.p>
 
         <motion.ol className="mt-12" variants={staggerContainer}>
@@ -42,9 +54,9 @@ export function HowPage() {
             <motion.li
               key={title}
               variants={staggerItem}
-              className="grid grid-cols-[3rem_minmax(0,1fr)] gap-4 border-t border-rule/60 py-6 first:border-t-0 first:pt-0"
+              className="grid grid-cols-[3rem_minmax(0,1fr)] gap-4 border-t border-rule/50 py-6 first:border-t-0 first:pt-0"
             >
-              <span className="type-meta pt-1 text-mute">
+              <span className="font-mono pt-1 text-[12px] font-semibold tabular-nums text-mute">
                 {String(i + 1).padStart(2, "0")}
               </span>
               <div>

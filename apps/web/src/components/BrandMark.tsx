@@ -16,7 +16,7 @@ export function BrandMark({
   live = false,
   title = "CodeCall",
 }: BrandMarkProps) {
-  const mark = live ? "#30d158" : "#f5f5f7";
+  const mark = live ? "#3dcf7a" : "#eef1f5";
 
   return (
     <svg
@@ -28,7 +28,7 @@ export function BrandMark({
       aria-label={title}
     >
       <title>{title}</title>
-      <rect width="64" height="64" rx="14" fill="#1d1d1f" />
+      <rect width="64" height="64" rx="12" fill="#10141c" />
       <path
         d="M22 18.5 12.5 32 22 45.5"
         stroke={mark}

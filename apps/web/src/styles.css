@@ -1,18 +1,10 @@
 @import "tailwindcss";
 @import "./components/bencho/bencho-tokens.css";
 
-@font-face {
-  font-family: "Brodline";
-  src: local("Brodline"), local("Broadline");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 @theme {
-  --font-sans: "Figtree", "Brodline", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Brodline", "Figtree", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Syne", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-ink: var(--ink);
   --color-mute: var(--mute);
@@ -28,42 +20,45 @@
   --color-danger-soft: var(--danger-soft);
   --color-fill: var(--fill);
   --color-elevated: var(--elevated);
+  --color-ember: var(--ember);
 }
 
 :root,
 [data-theme="light"] {
-  --ink: #1d1d1f;
-  --mute: #6e6e73;
-  --fog: #f5f5f7;
-  --snow: #ffffff;
-  --rule: #d2d2d7;
-  --accent: #1d1d1f;
+  --ink: #10141c;
+  --mute: #5a6472;
+  --fog: #e8ecf1;
+  --snow: #f4f6f9;
+  --rule: #c5ccd6;
+  --accent: #10141c;
   --accent-hover: #000000;
-  --accent-soft: rgba(29, 29, 31, 0.08);
-  --live: #008009;
+  --accent-soft: rgba(16, 20, 28, 0.08);
+  --live: #0d8a4a;
   --warn: #b25000;
-  --danger: #d70015;
-  --danger-soft: #ffe5e8;
-  --fill: #e8e8ed;
-  --elevated: #ffffff;
+  --danger: #c81e1e;
+  --danger-soft: #ffe8e6;
+  --fill: #dce2ea;
+  --elevated: #fbfcfd;
+  --ember: #c45c26;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --ink: #f5f5f7;
-  --mute: #a1a1a6;
-  --fog: #000000;
-  --snow: #1c1c1e;
-  --rule: #2c2c2e;
-  --accent: #f5f5f7;
+  --ink: #eef1f5;
+  --mute: #9aa3b2;
+  --fog: #0a0c10;
+  --snow: #141820;
+  --rule: #2a3140;
+  --accent: #eef1f5;
   --accent-hover: #ffffff;
-  --accent-soft: rgba(245, 245, 247, 0.12);
-  --live: #30d158;
+  --accent-soft: rgba(238, 241, 245, 0.12);
+  --live: #3dcf7a;
   --warn: #ff9f0a;
-  --danger: #ff453a;
-  --danger-soft: rgba(255, 69, 58, 0.18);
-  --fill: #2c2c2e;
-  --elevated: #1c1c1e;
+  --danger: #ff5c5c;
+  --danger-soft: rgba(255, 92, 92, 0.18);
+  --fill: #1c2230;
+  --elevated: #12161f;
+  --ember: #e07a3a;
   color-scheme: dark;
 }
 
@@ -78,10 +73,27 @@
     @apply bg-fog font-sans text-ink antialiased;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    background-image:
+      radial-gradient(
+        1200px 600px at 12% -10%,
+        color-mix(in srgb, var(--ember) 10%, transparent),
+        transparent 55%
+      ),
+      radial-gradient(
+        900px 500px at 92% 8%,
+        color-mix(in srgb, var(--live) 8%, transparent),
+        transparent 50%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--snow) 55%, transparent),
+        transparent 42%
+      );
+    background-attachment: fixed;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--ink) 16%, transparent);
+    background: color-mix(in srgb, var(--ember) 28%, transparent);
   }
 
   button,
@@ -102,18 +114,22 @@
     font-family: var(--font-display);
   }
 
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
   .type-display {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.045em;
-    line-height: 0.92;
+    letter-spacing: -0.04em;
+    line-height: 0.94;
   }
 
   .type-title {
     font-family: var(--font-display);
     font-weight: 650;
     letter-spacing: -0.03em;
-    line-height: 1.05;
+    line-height: 1.08;
   }
 
   .type-body {
@@ -124,9 +140,22 @@
   }
 
   .type-meta {
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .shell {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-6;
+  }
+
+  .panel {
+    @apply rounded-xl border border-rule/50 bg-elevated;
+  }
+
+  .chip {
+    @apply inline-flex h-7 items-center rounded-md bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em];
   }
 }

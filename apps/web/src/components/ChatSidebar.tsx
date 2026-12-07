@@ -31,7 +31,7 @@ function formatWhen(ts: number): string {
 }
 
 const iconBtn =
-  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25";
+  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25";
 
 /** Chat list nested inside the conversation window. */
 export function ChatSidebar({
@@ -58,7 +58,7 @@ export function ChatSidebar({
         <button
           type="button"
           onClick={onNew}
-          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-fog transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-accent text-fog transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
           aria-label="New chat"
           title="New chat"
         >
@@ -71,7 +71,7 @@ export function ChatSidebar({
   return (
     <aside className="flex w-[15rem] shrink-0 flex-col border-r border-rule/40 bg-fog/35">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-rule/40 px-2">
-        <p className="min-w-0 flex-1 truncate px-1.5 text-[12px] font-semibold tracking-[-0.01em] text-ink">
+        <p className="type-title min-w-0 flex-1 truncate px-1.5 text-[14px] text-ink">
           Chats
         </p>
         <button

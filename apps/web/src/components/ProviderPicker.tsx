@@ -62,7 +62,7 @@ function SelectField({
             ? [{ value: "__none", label: "None available", disabled: true }]
             : options.map((o) => ({
                 value: o.id,
-                label: o.available ? o.label : `${o.label} — off`,
+                label: o.available ? o.label : `${o.label} (off)`,
                 disabled: !o.available,
               }))
         }

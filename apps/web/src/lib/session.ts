@@ -5,6 +5,7 @@ import {
   type ServerEvent,
   type TurnTiming,
 } from "@codecall/shared";
+import { wsUrl as sessionWsUrl } from "./apiBase";
 
 export type TurnMeta = {
   llmMs?: number;
@@ -23,8 +24,7 @@ export type TranscriptLine = {
 };
 
 function wsUrl(): string {
-  const proto = window.location.protocol === "https:" ? "wss" : "ws";
-  return `${proto}://${window.location.host}/ws/session`;
+  return sessionWsUrl("/ws/session");
 }
 
 export class SessionClient {

@@ -177,7 +177,7 @@ function MetaPills({ meta }: { meta?: TurnMeta }) {
       {items.map(({ key, icon: Icon, label }) => (
         <span
           key={key}
-          className="inline-flex items-center gap-1 rounded-full bg-fill px-1.5 py-0.5 text-[10px] font-semibold text-mute"
+          className="inline-flex items-center gap-1 rounded-md bg-fill px-1.5 py-0.5 text-[10px] font-semibold text-mute"
           title={label}
         >
           <Icon className="size-2.5 shrink-0 opacity-80" aria-hidden />
@@ -546,7 +546,7 @@ export function SessionPage() {
     try {
       sessionRef.current?.send({ type: "set_providers", ...patch });
       if (isBrowserLiteId(next.stt) || isBrowserLiteId(next.tts)) {
-        showToast("Browser lite — Start uses Web Speech");
+        showToast("Browser lite: Start uses Web Speech");
       } else {
         showToast("Providers updated");
       }
@@ -719,7 +719,7 @@ export function SessionPage() {
     const created = createChat({
       repoId: repo?.repoId,
       repoUrl: url.trim() || undefined,
-      title: repo?.repoId ? `Chat · ${repo.repoId}` : "New chat",
+      title: repo?.repoId ? `Chat ${repo.repoId}` : "New chat",
     });
     setTranscript([]);
     setActiveChatIdState(created.id);
@@ -814,7 +814,7 @@ export function SessionPage() {
     }
     setError(null);
     setDegradeHint(
-      "Browser lite demo — Web Speech in the browser; not held to the hosted voice SLA.",
+      "Browser lite demo uses Web Speech in the browser. Not held to the hosted voice SLA.",
     );
     stopMic();
     stopLiteListen();
@@ -951,11 +951,11 @@ export function SessionPage() {
         aria-label="Text message"
         autoComplete="off"
         spellCheck={false}
-        className="h-10 min-h-0 flex-1 rounded-full px-4 text-[13px]"
+        className="h-10 min-h-0 flex-1 rounded-lg px-3.5 text-[13px]"
       />
       <Button
         variant="solid"
-        className="h-10 shrink-0 rounded-full px-4 text-[13px]"
+        className="h-10 shrink-0 rounded-lg px-4 text-[13px]"
         disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
         onClick={sendText}
       >
@@ -967,7 +967,7 @@ export function SessionPage() {
   const empty = transcript.length === 0 && !partial;
 
   return (
-    <main className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-6xl flex-col overflow-hidden px-4 py-4 sm:px-5 sm:py-5">
+    <main className="shell relative flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden py-4 sm:py-5">
       <ImpactFlash active={flash} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
@@ -982,20 +982,20 @@ export function SessionPage() {
             <div>
               <h2
                 id="repo-section-title"
-                className="text-[13px] font-semibold tracking-[-0.02em] text-ink"
+                className="type-title text-[15px] text-ink"
               >
                 Repository
               </h2>
-              <p className="mt-0.5 text-[11px] font-medium text-mute">
+              <p className="mt-0.5 text-[12px] font-medium text-mute">
                 Public GitHub URL to index for this chat
               </p>
             </div>
             <span
               className={cn(
-                "inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold tracking-[-0.01em]",
+                "chip",
                 wsStatus === "open"
                   ? "bg-live/15 text-live"
-                  : "bg-fill text-mute",
+                  : "text-mute",
               )}
             >
               {wsStatus === "open" ? "Online" : wsStatus}
@@ -1014,12 +1014,12 @@ export function SessionPage() {
               autoComplete="off"
               spellCheck={false}
               disabled={Boolean(repo) || busy}
-              className="h-9 min-h-0 flex-1 rounded-full px-3.5 text-[13px] disabled:opacity-70"
+              className="h-9 min-h-0 flex-1 rounded-lg px-3.5 text-[13px] disabled:opacity-70"
             />
             {repo ? (
               <Button
                 variant="quiet"
-                className="h-9 shrink-0 rounded-full px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-lg px-4 text-[13px]"
                 disabled={busy || liveActive}
                 onClick={onUnlink}
               >
@@ -1028,7 +1028,7 @@ export function SessionPage() {
             ) : (
               <Button
                 variant="solid"
-                className="h-9 shrink-0 rounded-full px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-lg px-4 text-[13px]"
                 disabled={busy || !url.trim()}
                 onClick={() => void onIndex()}
               >
@@ -1056,20 +1056,20 @@ export function SessionPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {repo ? (
               <>
-                <span className="inline-flex h-6 max-w-[14rem] items-center truncate rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-ink">
+                <span className="chip max-w-[14rem] truncate text-ink">
                   {repo.repoId}
                 </span>
-                <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em] text-mute">
+                <span className="chip text-mute">
                   {repo.cacheHit ? "Cached" : "Fresh"}
                 </span>
                 {repo.fileCount != null ? (
-                  <span className="inline-flex h-6 items-center rounded-full bg-fill px-2.5 text-[11px] font-semibold tabular-nums tracking-[-0.01em] text-mute">
+                  <span className="chip tabular-nums text-mute">
                     {repo.fileCount} files
                   </span>
                 ) : null}
               </>
             ) : (
-              <span className="text-[11px] font-medium text-mute">
+              <span className="text-[12px] font-medium text-mute">
                 Paste a public GitHub URL, then Link
               </span>
             )}
@@ -1098,22 +1098,22 @@ export function SessionPage() {
             initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...springSoft, delay: 0.02 }}
-            className="flex shrink-0 flex-col gap-2 rounded-[18px] border border-rule/50 bg-elevated/70 px-3.5 py-3"
+            className="panel flex shrink-0 flex-col gap-2 bg-elevated/80 px-3.5 py-3"
             aria-labelledby="providers-section-title"
           >
             <div>
               <h2
                 id="providers-section-title"
-                className="text-[13px] font-semibold tracking-[-0.02em] text-ink"
+                className="type-title text-[15px] text-ink"
               >
                 Providers
               </h2>
-              <p className="mt-0.5 text-[11px] font-medium text-mute">
-                Choose listen, speak, and model — keys come from Settings
+              <p className="mt-0.5 text-[12px] font-medium text-mute">
+                Choose listen, speak, and model. Keys come from Settings.
               </p>
             </div>
             {!keysReady ? (
-              <p className="rounded-[14px] border border-rule/50 bg-fog/80 px-3 py-2 text-[12px] font-medium leading-snug text-mute">
+              <p className="rounded-lg border border-rule/50 bg-fog/80 px-3 py-2 text-[12px] font-medium leading-snug text-mute">
                 Bring your own LLM key in Settings before you ask. CodeCall does
                 not host model spend.
               </p>
@@ -1129,7 +1129,7 @@ export function SessionPage() {
         ) : null}
 
         <motion.section
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-rule/40 bg-elevated"
+          className="panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
           aria-labelledby="conversation-section-title"
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1145,20 +1145,20 @@ export function SessionPage() {
             <div className="min-w-0 flex-1">
               <h2
                 id="conversation-section-title"
-                className="truncate text-[13px] font-semibold tracking-[-0.02em] text-ink"
+                className="type-title truncate text-[15px] text-ink"
               >
                 Conversation
               </h2>
               <p
                 className={cn(
-                  "truncate text-[11px] font-medium text-mute transition-opacity",
+                  "truncate text-[12px] font-medium text-mute transition-opacity",
                   toast ? "opacity-100" : "opacity-90",
                 )}
                 aria-live="polite"
               >
                 {toast ?? status}
-                {micLive ? " · mic" : ""}
-                {browserLite ? " · browser speech" : ""}
+                {micLive ? ", mic" : ""}
+                {browserLite ? ", browser speech" : ""}
               </p>
             </div>
 
@@ -1169,7 +1169,7 @@ export function SessionPage() {
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
@@ -1185,7 +1185,7 @@ export function SessionPage() {
                   type="button"
                   onClick={pauseVoice}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-soft",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
@@ -1249,7 +1249,7 @@ export function SessionPage() {
                           >
                             <div
                               className={cn(
-                                "rounded-2xl px-3.5 py-2.5",
+                                "rounded-xl px-3.5 py-2.5",
                                 isUser
                                   ? "bg-accent text-fog"
                                   : "bg-fog text-ink",
@@ -1279,7 +1279,7 @@ export function SessionPage() {
                                     isUser ? "text-fog/60" : "text-mute",
                                   )}
                                 >
-                                  {line.meta.cites.slice(0, 2).join(" · ")}
+                                  {line.meta.cites.slice(0, 2).join(", ")}
                                 </p>
                               ) : null}
                             </div>
@@ -1289,7 +1289,7 @@ export function SessionPage() {
                     </AnimatePresence>
                     {partial ? (
                       <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
-                        <div className="rounded-2xl bg-accent/80 px-3.5 py-2.5 text-fog">
+                        <div className="rounded-xl bg-accent/80 px-3.5 py-2.5 text-fog">
                           <p className="mb-1 text-[11px] font-semibold text-fog/70">
                             You
                           </p>

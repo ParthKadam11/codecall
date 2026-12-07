@@ -6,6 +6,7 @@ import type {
   SettingsView,
 } from "@codecall/shared";
 import { getAdminToken } from "./adminToken";
+import { apiUrl } from "./apiBase";
 
 export async function indexRepo(url: string): Promise<
   IndexRepoResponse & {
@@ -16,7 +17,7 @@ export async function indexRepo(url: string): Promise<
     sha?: string;
   }
 > {
-  const res = await fetch("/api/repos", {
+  const res = await fetch(apiUrl("/api/repos"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ url }),
@@ -57,7 +58,7 @@ export type HealthProviders = {
 };
 
 export async function fetchHealth() {
-  const res = await fetch("/health");
+  const res = await fetch(apiUrl("/health"));
   if (!res.ok) throw new Error("Health check failed");
   return res.json() as Promise<{
     ok: boolean;
@@ -72,7 +73,7 @@ export async function fetchHealth() {
 }
 
 export async function fetchProviders() {
-  const res = await fetch("/api/providers");
+  const res = await fetch(apiUrl("/api/providers"));
   if (!res.ok) throw new Error("Providers fetch failed");
   return res.json() as Promise<{
     selection: ProviderSelection;
@@ -82,7 +83,7 @@ export async function fetchProviders() {
 }
 
 export async function fetchSettings(): Promise<SettingsView> {
-  const res = await fetch("/api/settings");
+  const res = await fetch(apiUrl("/api/settings"));
   if (!res.ok) throw new Error("Settings fetch failed");
   return res.json() as Promise<SettingsView>;
 }
@@ -96,7 +97,7 @@ export async function saveSettings(
   const token = getAdminToken();
   if (token) headers.authorization = `Bearer ${token}`;
 
-  const res = await fetch("/api/settings", {
+  const res = await fetch(apiUrl("/api/settings"), {
     method: "PUT",
     headers,
     body: JSON.stringify(patch),

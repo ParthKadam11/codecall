@@ -110,12 +110,12 @@ export function SignupPage() {
   return (
     <main className="shell flex flex-1 flex-col safe-pb">
       <motion.section
-        className="page-fill page-y grid flex-1 grid-cols-1 gap-8 md:grid-cols-2 md:items-center md:gap-12"
+        className="page-fill page-y grid flex-1 grid-cols-1 md:grid-cols-2 md:items-center md:gap-12"
         initial={reduce ? false : contentEnter.initial}
         animate={contentEnter.animate}
       >
-        {/* Headline first on mobile; auth column leads on desktop. */}
-        <div className="order-1 flex flex-col justify-center gap-3 md:order-2">
+        {/* Marketing copy — desktop only; mobile is auth-first. */}
+        <div className="order-2 hidden flex-col justify-center gap-3 md:flex">
           <h1 className="font-display text-[clamp(1.7rem,6.5vw,3rem)] font-bold leading-[1.08] tracking-[-0.04em] text-ink">
             Sign up to talk to any public repo
           </h1>
@@ -125,7 +125,7 @@ export function SignupPage() {
           </p>
         </div>
 
-        <div className="order-2 flex flex-col justify-center gap-5 border-t border-rule/70 pt-8 md:order-1 md:gap-6 md:border-t-0 md:border-r md:pt-0 md:pr-12">
+        <div className="order-1 flex flex-col justify-center gap-6 border-rule/70 md:border-r md:pr-12">
           <div className="space-y-3">
             <BrandMark className="size-11 sm:size-14" />
             <p className="text-[13px] font-semibold tracking-[-0.02em] text-mute">
@@ -133,7 +133,7 @@ export function SignupPage() {
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3 py-1">
             {googleEnabled ? (
               <>
                 <div

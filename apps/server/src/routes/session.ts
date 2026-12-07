@@ -11,6 +11,7 @@ import {
   emptySessionVault,
   mergeProviderEnv,
   baseProviderEnv,
+  normalizeVaultProviders,
   sessionCredentialsView,
   wipeSessionVault,
   withProviderEnv,
@@ -293,6 +294,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           walletUserId = session.uid;
           wipeSessionVault(vault);
           applyWalletToVault(session.uid, vault);
+          normalizeVaultProviders(vault);
           if (vault.values.sttProvider) overrides.stt = vault.values.sttProvider;
           if (vault.values.ttsProvider) overrides.tts = vault.values.ttsProvider;
           if (vault.values.llmProvider) overrides.llm = vault.values.llmProvider;

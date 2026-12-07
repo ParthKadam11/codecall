@@ -130,11 +130,13 @@ export function applyWalletToVault(userId: string, vault: SessionVault): void {
   const secrets = loadWalletSecrets(userId);
   const values = loadWalletValues(userId);
   for (const [k, v] of Object.entries(secrets)) {
-    if (v) vault.secrets[k as SecretSettingKey] = v;
+    const trimmed = (v ?? "").trim();
+    if (trimmed) vault.secrets[k as SecretSettingKey] = trimmed;
   }
   for (const [k, v] of Object.entries(values)) {
     if (v !== undefined) {
-      (vault.values as Record<string, string>)[k] = v;
+      const trimmed = String(v).trim();
+      if (trimmed) (vault.values as Record<string, string>)[k] = trimmed;
     }
   }
 }
@@ -209,20 +211,22 @@ export function updateWallet(userId: string, patch: SettingsUpdate): void {
     for (const key of SECRET_SETTING_KEYS) {
       const v = patch[key];
       if (v === undefined) continue;
-      if (v === "") {
+      const trimmed = v.trim();
+      if (trimmed === "") {
         deleteSecret.run(userId, key);
       } else {
-        const enc = encryptSecret(v);
+        const enc = encryptSecret(trimmed);
         upsertSecret.run(userId, key, enc.ciphertext, enc.iv, enc.tag, now);
       }
     }
     for (const key of VALUE_KEYS) {
       const v = patch[key];
       if (v === undefined) continue;
-      if (v === "") {
+      const trimmed = String(v).trim();
+      if (trimmed === "") {
         deleteValue.run(userId, key);
       } else {
-        upsertValue.run(userId, key, String(v), now);
+        upsertValue.run(userId, key, trimmed, now);
       }
     }
     db.exec("COMMIT");

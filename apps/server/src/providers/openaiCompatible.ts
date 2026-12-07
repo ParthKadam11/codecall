@@ -158,6 +158,11 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     tools: unknown[],
     signal?: AbortSignal,
   ): Promise<LlmChatResult> {
+    if (this.bearerAuth && !this.apiKey.trim()) {
+      throw new Error(
+        `${this.name} error: missing API key. Paste a key in Settings and Save.`,
+      );
+    }
     const useTools = tools.length > 0;
     const apiMessages = toApiMessages(
       useTools ? messages : flattenForFinalAnswer(messages),

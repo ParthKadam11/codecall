@@ -115,6 +115,12 @@ export function wipeSessionVault(vault: SessionVault): void {
   }
 }
 
+function nonEmpty(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const t = value.trim();
+  return t ? t : undefined;
+}
+
 export function mergeProviderEnv(
   base: ProviderEnv,
   vault: SessionVault,
@@ -123,21 +129,31 @@ export function mergeProviderEnv(
   const s = vault.secrets;
   const v = vault.values;
 
-  if (s.githubToken !== undefined) next.githubToken = s.githubToken;
-  if (s.groqApiKey !== undefined) next.groqApiKey = s.groqApiKey;
-  if (s.openaiApiKey !== undefined) next.openaiApiKey = s.openaiApiKey;
-  if (s.anthropicApiKey !== undefined) next.anthropicApiKey = s.anthropicApiKey;
-  if (s.geminiApiKey !== undefined) next.geminiApiKey = s.geminiApiKey;
-  if (s.llmApiKey !== undefined) next.llmApiKey = s.llmApiKey;
-  if (s.deepgramApiKey !== undefined) next.deepgramApiKey = s.deepgramApiKey;
-  if (s.cartesiaApiKey !== undefined) next.cartesiaApiKey = s.cartesiaApiKey;
-  if (s.sarvamApiKey !== undefined) next.sarvamApiKey = s.sarvamApiKey;
-  if (s.assemblyAiApiKey !== undefined) {
-    next.assemblyAiApiKey = s.assemblyAiApiKey;
-  }
-  if (s.elevenLabsApiKey !== undefined) {
-    next.elevenLabsApiKey = s.elevenLabsApiKey;
-  }
+  // Only overlay real keys — ignore blank/whitespace so a bad paste cannot
+  // wipe a working hosted key with "" / "  ".
+  const githubToken = nonEmpty(s.githubToken);
+  const groqApiKey = nonEmpty(s.groqApiKey);
+  const openaiApiKey = nonEmpty(s.openaiApiKey);
+  const anthropicApiKey = nonEmpty(s.anthropicApiKey);
+  const geminiApiKey = nonEmpty(s.geminiApiKey);
+  const llmApiKey = nonEmpty(s.llmApiKey);
+  const deepgramApiKey = nonEmpty(s.deepgramApiKey);
+  const cartesiaApiKey = nonEmpty(s.cartesiaApiKey);
+  const sarvamApiKey = nonEmpty(s.sarvamApiKey);
+  const assemblyAiApiKey = nonEmpty(s.assemblyAiApiKey);
+  const elevenLabsApiKey = nonEmpty(s.elevenLabsApiKey);
+
+  if (githubToken !== undefined) next.githubToken = githubToken;
+  if (groqApiKey !== undefined) next.groqApiKey = groqApiKey;
+  if (openaiApiKey !== undefined) next.openaiApiKey = openaiApiKey;
+  if (anthropicApiKey !== undefined) next.anthropicApiKey = anthropicApiKey;
+  if (geminiApiKey !== undefined) next.geminiApiKey = geminiApiKey;
+  if (llmApiKey !== undefined) next.llmApiKey = llmApiKey;
+  if (deepgramApiKey !== undefined) next.deepgramApiKey = deepgramApiKey;
+  if (cartesiaApiKey !== undefined) next.cartesiaApiKey = cartesiaApiKey;
+  if (sarvamApiKey !== undefined) next.sarvamApiKey = sarvamApiKey;
+  if (assemblyAiApiKey !== undefined) next.assemblyAiApiKey = assemblyAiApiKey;
+  if (elevenLabsApiKey !== undefined) next.elevenLabsApiKey = elevenLabsApiKey;
 
   if (v.llmProvider !== undefined) {
     next.llmProvider = v.llmProvider.toLowerCase();
@@ -270,6 +286,64 @@ export function sessionCredentialsView(vault: SessionVault, e: ProviderEnv) {
   };
 }
 
+/**
+ * Keep provider pins aligned with keys actually present so a pasted Groq key
+ * still works even if the UI left llmProvider=anthropic (etc.) from an old draft.
+ */
+export function normalizeVaultProviders(vault: SessionVault): void {
+  const s = vault.secrets;
+  const v = vault.values;
+  const has = (...keys: Array<keyof typeof s | "llmBaseUrl" | "whisperUrl" | "piperUrl">) =>
+    keys.some((k) => {
+      if (k === "llmBaseUrl") return Boolean(nonEmpty(v.llmBaseUrl));
+      if (k === "whisperUrl") return Boolean(nonEmpty(v.whisperUrl));
+      if (k === "piperUrl") return Boolean(nonEmpty(v.piperUrl));
+      return Boolean(nonEmpty(s[k as SecretSettingKey]));
+    });
+
+  const llm = (v.llmProvider || "auto").toLowerCase();
+  const llmOk =
+    llm === "auto" ||
+    llm === "ollama" ||
+    (llm === "groq" && has("groqApiKey")) ||
+    (llm === "openai" && has("openaiApiKey", "llmApiKey", "llmBaseUrl")) ||
+    (llm === "openrouter" && has("llmApiKey", "openaiApiKey")) ||
+    (llm === "openai_compatible" && has("llmBaseUrl")) ||
+    (llm === "anthropic" && has("anthropicApiKey")) ||
+    (llm === "gemini" && has("geminiApiKey", "llmApiKey")) ||
+    (llm === "sarvam" && has("sarvamApiKey"));
+  if (!llmOk) {
+    v.llmProvider = "auto";
+    delete v.llmModel;
+  }
+
+  const stt = (v.sttProvider || "auto").toLowerCase();
+  const sttOk =
+    stt === "auto" ||
+    stt === "browser_lite" ||
+    (stt === "deepgram" && has("deepgramApiKey")) ||
+    (stt === "openai" && has("openaiApiKey", "llmApiKey")) ||
+    (stt === "assemblyai" && has("assemblyAiApiKey")) ||
+    (stt === "sarvam" && has("sarvamApiKey")) ||
+    (stt === "whisper_http" && has("whisperUrl"));
+  if (!sttOk) v.sttProvider = "auto";
+
+  const tts = (v.ttsProvider || "auto").toLowerCase();
+  const ttsOk =
+    tts === "auto" ||
+    tts === "browser_lite" ||
+    (tts === "cartesia" && has("cartesiaApiKey")) ||
+    (tts === "openai" && has("openaiApiKey", "llmApiKey")) ||
+    (tts === "elevenlabs" && has("elevenLabsApiKey")) ||
+    (tts === "sarvam" && has("sarvamApiKey")) ||
+    (tts === "piper_http" && has("piperUrl"));
+  if (!ttsOk) v.ttsProvider = "auto";
+
+  if ((v.llmProvider || "auto").toLowerCase() === "auto") {
+    delete v.llmModel;
+  }
+}
+
 export function applyVaultPatch(
   vault: SessionVault,
   patch: {
@@ -285,10 +359,11 @@ export function applyVaultPatch(
     for (const [key, value] of Object.entries(patch.secrets)) {
       if (value === undefined) continue;
       const k = key as SecretSettingKey;
-      if (value === "") {
+      const trimmed = value.trim();
+      if (trimmed === "") {
         delete vault.secrets[k];
       } else {
-        vault.secrets[k] = value;
+        vault.secrets[k] = trimmed;
       }
     }
   }
@@ -296,11 +371,13 @@ export function applyVaultPatch(
     for (const [key, value] of Object.entries(patch.values)) {
       if (value === undefined) continue;
       const k = key as keyof SessionVault["values"];
-      if (value === "") {
+      const trimmed = value.trim();
+      if (trimmed === "") {
         delete vault.values[k];
       } else {
-        vault.values[k] = value;
+        vault.values[k] = trimmed;
       }
     }
   }
+  normalizeVaultProviders(vault);
 }

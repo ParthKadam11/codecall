@@ -191,15 +191,17 @@ export function saveSessionCredentialDraft(patch: SettingsUpdate): void {
   for (const key of SECRET_KEYS) {
     const v = patch[key];
     if (v === undefined) continue;
-    if (v === "") delete secrets[key];
-    else secrets[key] = v;
+    const trimmed = v.trim();
+    if (trimmed === "") delete secrets[key];
+    else secrets[key] = trimmed;
   }
 
   for (const key of VALUE_KEYS) {
     const v = patch[key];
     if (v === undefined) continue;
-    if (v === "") delete values[key];
-    else values[key] = String(v);
+    const trimmed = String(v).trim();
+    if (trimmed === "") delete values[key];
+    else values[key] = trimmed;
   }
 
   const normalized = normalizeProviderValues(values, secrets);

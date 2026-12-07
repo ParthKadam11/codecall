@@ -9,12 +9,16 @@ RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 COPY . .
-RUN pnpm --filter @codecall/shared build \
+# Re-link workspace packages after full source copy (pnpm symlinks break otherwise).
+RUN pnpm install --frozen-lockfile \
+  && pnpm --filter @codecall/shared build \
+  && test -f packages/shared/dist/index.js \
+  && test -f packages/shared/dist/index.d.ts \
   && pnpm --filter @codecall/server build \
   && pnpm --filter @codecall/web build \
   && pnpm --filter @codecall/server deploy --prod /deploy
 
-# Production API — pruned server + shared runtime deps only (no web/dev toolchain).
+# Production API - pruned server + shared runtime deps only (no web/dev toolchain).
 FROM node:22-bookworm-slim AS server
 WORKDIR /app
 ENV NODE_ENV=production

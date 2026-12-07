@@ -12,8 +12,11 @@ coverage
 .turbo
 .vite
 *.tsbuildinfo
+**/*.tsbuildinfo
+**/tsconfig.tsbuildinfo
 *.excalidraw
 .deploy-server
 README.md
 DEPLOY.md
 agent-transcripts
+backups

@@ -1,14 +1,14 @@
 /* Bencho tokens remapped onto CodeCall slate palette + Syne / Public Sans. */
 :root,
 [data-theme="light"] {
-  --bencho-font-ui: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --bencho-font-display: "Syne", "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --bencho-bg: #e8ecf1;
-  --bencho-board: #fbfcfd;
-  --bencho-card: #f4f6f9;
-  --bencho-surface: #f4f6f9;
-  --bencho-surface-2: #e8ecf1;
-  --bencho-surface-3: #dce2ea;
+  --bencho-font-ui: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --bencho-font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --bencho-bg: #ffffff;
+  --bencho-board: #ffffff;
+  --bencho-card: #ffffff;
+  --bencho-surface: #f7f8fa;
+  --bencho-surface-2: #f2f3f5;
+  --bencho-surface-3: #e8eaee;
   --bencho-ink: #10141c;
   --bencho-ink-rgb: 16, 20, 28;
   --bencho-ink-2: #2a3140;
@@ -28,8 +28,8 @@
   --bencho-pane-thumb: rgba(16, 20, 28, 0.07);
   --bencho-inlay: rgba(255, 255, 255, 0.55);
   --bencho-inlay-hi: rgba(16, 20, 28, 0.09);
-  --bencho-elev-rgb: 251, 252, 253;
-  --bencho-glass-rgb: 251, 252, 253;
+  --bencho-elev-rgb: 255, 255, 255;
+  --bencho-glass-rgb: 255, 255, 255;
   --bencho-shadow-rgb: 16, 20, 28;
   --bencho-wash: 0.06;
   --bencho-pick: #10141c;
@@ -41,8 +41,8 @@
 
 .dark,
 [data-theme="dark"] {
-  --bencho-font-ui: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --bencho-font-display: "Syne", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --bencho-font-ui: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --bencho-font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --bencho-bg: #0a0c10;
   --bencho-board: #12161f;
   --bencho-card: #0a0c10;

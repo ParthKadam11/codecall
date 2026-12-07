@@ -2,9 +2,9 @@
 @import "./components/bencho/bencho-tokens.css";
 
 @theme {
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Syne", "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-ink: var(--ink);
   --color-mute: var(--mute);
@@ -26,19 +26,19 @@
 :root,
 [data-theme="light"] {
   --ink: #10141c;
-  --mute: #5a6472;
-  --fog: #e8ecf1;
-  --snow: #f4f6f9;
-  --rule: #c5ccd6;
+  --mute: #3f4754;
+  --fog: #ffffff;
+  --snow: #ffffff;
+  --rule: #e8eaee;
   --accent: #10141c;
   --accent-hover: #000000;
-  --accent-soft: rgba(16, 20, 28, 0.08);
+  --accent-soft: rgba(16, 20, 28, 0.06);
   --live: #0d8a4a;
   --warn: #b25000;
   --danger: #c81e1e;
   --danger-soft: #ffe8e6;
-  --fill: #dce2ea;
-  --elevated: #fbfcfd;
+  --fill: #f4f5f7;
+  --elevated: #ffffff;
   --ember: #c45c26;
   color-scheme: light;
 }
@@ -73,27 +73,19 @@
     @apply bg-fog font-sans text-ink antialiased;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    background-image:
-      radial-gradient(
-        1200px 600px at 12% -10%,
-        color-mix(in srgb, var(--ember) 10%, transparent),
-        transparent 55%
-      ),
-      radial-gradient(
-        900px 500px at 92% 8%,
-        color-mix(in srgb, var(--live) 8%, transparent),
-        transparent 50%
-      ),
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--snow) 55%, transparent),
-        transparent 42%
-      );
+  }
+
+  [data-theme="dark"] body {
+    background-image: radial-gradient(
+      900px 480px at 80% -8%,
+      color-mix(in srgb, var(--ember) 12%, transparent),
+      transparent 55%
+    );
     background-attachment: fixed;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--ember) 28%, transparent);
+    background: color-mix(in srgb, var(--ember) 26%, transparent);
   }
 
   button,
@@ -122,29 +114,40 @@
     font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.04em;
-    line-height: 0.94;
+    line-height: 0.92;
   }
 
   .type-title {
     font-family: var(--font-display);
     font-weight: 650;
-    letter-spacing: -0.03em;
-    line-height: 1.08;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
   }
 
   .type-body {
     font-family: var(--font-sans);
-    font-weight: 500;
+    font-weight: 450;
     letter-spacing: -0.011em;
     line-height: 1.5;
   }
 
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .type-meta {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.01em;
   }
 
   .shell {
@@ -152,7 +155,7 @@
   }
 
   .panel {
-    @apply rounded-xl border border-rule/50 bg-elevated;
+    @apply rounded-md border border-rule bg-elevated;
   }
 
   .chip {

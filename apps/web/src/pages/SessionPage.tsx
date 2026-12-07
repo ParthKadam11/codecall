@@ -4,6 +4,7 @@ import type {
   TurnTiming,
 } from "@codecall/shared";
 import {
+  ChevronDown,
   Coins,
   LoaderCircle,
   Pause,
@@ -216,6 +217,7 @@ export function SessionPage() {
   const [chats, setChats] = useState<StoredChat[]>([]);
   const [activeChatId, setActiveChatIdState] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [providersOpen, setProvidersOpen] = useState(true);
   const providersAppliedRef = useRef(false);
   const credentialsPushedRef = useRef(false);
   const browserLiteRef = useRef(false);
@@ -951,11 +953,11 @@ export function SessionPage() {
         aria-label="Text message"
         autoComplete="off"
         spellCheck={false}
-        className="h-10 min-h-0 flex-1 rounded-lg px-3.5 text-[13px]"
+        className="h-10 min-h-0 flex-1 rounded-md px-3.5 text-[13px]"
       />
       <Button
         variant="solid"
-        className="h-10 shrink-0 rounded-lg px-4 text-[13px]"
+        className="h-10 shrink-0 rounded-md px-4 text-[13px]"
         disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
         onClick={sendText}
       >
@@ -967,7 +969,7 @@ export function SessionPage() {
   const empty = transcript.length === 0 && !partial;
 
   return (
-    <main className="shell relative flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden py-4 sm:py-5">
+    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-4 sm:h-[calc(100dvh-3.5rem)] sm:py-5">
       <ImpactFlash active={flash} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
@@ -1014,12 +1016,12 @@ export function SessionPage() {
               autoComplete="off"
               spellCheck={false}
               disabled={Boolean(repo) || busy}
-              className="h-9 min-h-0 flex-1 rounded-lg px-3.5 text-[13px] disabled:opacity-70"
+              className="h-9 min-h-0 flex-1 rounded-md px-3.5 text-[13px] disabled:opacity-70"
             />
             {repo ? (
               <Button
                 variant="quiet"
-                className="h-9 shrink-0 rounded-lg px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-md px-4 text-[13px]"
                 disabled={busy || liveActive}
                 onClick={onUnlink}
               >
@@ -1028,7 +1030,7 @@ export function SessionPage() {
             ) : (
               <Button
                 variant="solid"
-                className="h-9 shrink-0 rounded-lg px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-md px-4 text-[13px]"
                 disabled={busy || !url.trim()}
                 onClick={() => void onIndex()}
               >
@@ -1098,33 +1100,52 @@ export function SessionPage() {
             initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...springSoft, delay: 0.02 }}
-            className="panel flex shrink-0 flex-col gap-2 bg-elevated/80 px-3.5 py-3"
+            className="flex shrink-0 flex-col gap-2"
             aria-labelledby="providers-section-title"
           >
-            <div>
-              <h2
-                id="providers-section-title"
-                className="type-title text-[15px] text-ink"
-              >
-                Providers
-              </h2>
-              <p className="mt-0.5 text-[12px] font-medium text-mute">
-                Choose listen, speak, and model. Keys come from Settings.
-              </p>
-            </div>
-            {!keysReady ? (
-              <p className="rounded-lg border border-rule/50 bg-fog/80 px-3 py-2 text-[12px] font-medium leading-snug text-mute">
-                Bring your own LLM key in Settings before you ask. CodeCall does
-                not host model spend.
-              </p>
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1 text-left transition-colors hover:bg-fill/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+              aria-expanded={providersOpen}
+              aria-controls="providers-section-body"
+              onClick={() => setProvidersOpen((v) => !v)}
+            >
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="providers-section-title"
+                  className="type-title text-[15px] text-ink"
+                >
+                  Providers
+                </h2>
+                <p className="mt-0.5 text-[12px] font-medium text-mute">
+                  Choose listen, speak, and model. Keys come from Settings.
+                </p>
+              </div>
+              <ChevronDown
+                className={cn(
+                  "size-4 shrink-0 text-mute transition-transform duration-200",
+                  providersOpen && "rotate-180",
+                )}
+                aria-hidden
+              />
+            </button>
+            {providersOpen ? (
+              <div id="providers-section-body" className="flex flex-col gap-2">
+                {!keysReady ? (
+                  <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
+                    Bring your own LLM key in Settings before you ask. CodeCall
+                    does not host model spend.
+                  </p>
+                ) : null}
+                <ProviderPicker
+                  available={providerOpts}
+                  selection={providerSel}
+                  disabled={wsStatus !== "open"}
+                  sttLocked={liveActive}
+                  onChange={changeProviders}
+                />
+              </div>
             ) : null}
-            <ProviderPicker
-              available={providerOpts}
-              selection={providerSel}
-              disabled={wsStatus !== "open"}
-              sttLocked={liveActive}
-              onChange={changeProviders}
-            />
           </motion.section>
         ) : null}
 
@@ -1135,11 +1156,12 @@ export function SessionPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...springSoft, delay: 0.04 }}
         >
-          <div className="flex shrink-0 items-center gap-3 border-b border-rule/40 px-3 py-2.5 sm:px-4">
+          <div className="flex shrink-0 items-center gap-3 border-b border-rule px-3.5 py-2.5 sm:px-4">
             <ThinkingOrb
               state={orbState(callState, voiceStarting, wsStatus)}
               size={32}
               theme={orbTheme}
+              speed={liveActive || voiceStarting ? 1.1 : 0.95}
               aria-label={status}
             />
             <div className="min-w-0 flex-1">
@@ -1169,7 +1191,7 @@ export function SessionPage() {
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
@@ -1185,7 +1207,7 @@ export function SessionPage() {
                   type="button"
                   onClick={pauseVoice}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-soft",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
@@ -1249,10 +1271,10 @@ export function SessionPage() {
                           >
                             <div
                               className={cn(
-                                "rounded-xl px-3.5 py-2.5",
+                                "rounded-md px-3.5 py-2.5",
                                 isUser
                                   ? "bg-accent text-fog"
-                                  : "bg-fog text-ink",
+                                  : "bg-fill text-ink",
                               )}
                             >
                               <div className="mb-1 flex min-w-0 items-center gap-2">
@@ -1289,7 +1311,7 @@ export function SessionPage() {
                     </AnimatePresence>
                     {partial ? (
                       <article className="mb-3 ml-auto max-w-[min(40rem,94%)] opacity-70">
-                        <div className="rounded-xl bg-accent/80 px-3.5 py-2.5 text-fog">
+                        <div className="rounded-md bg-accent/80 px-3.5 py-2.5 text-fog">
                           <p className="mb-1 text-[11px] font-semibold text-fog/70">
                             You
                           </p>
@@ -1300,7 +1322,7 @@ export function SessionPage() {
                       </article>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 justify-center border-t border-rule/40 px-3 py-2.5 sm:px-4">
+                  <div className="flex shrink-0 justify-center border-t border-rule px-3.5 py-3 sm:px-4">
                     {composer}
                   </div>
                 </>

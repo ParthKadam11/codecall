@@ -12,14 +12,14 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       onClick={toggle}
       className={cn(
-        "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
+        "relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
         className,
       )}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       <Sun
         className={cn(
-          "pointer-events-none absolute size-3.5 transition-opacity duration-200",
+          "pointer-events-none absolute size-4 transition-opacity duration-200",
           dark ? "opacity-100" : "opacity-0",
         )}
         strokeWidth={2}
@@ -27,7 +27,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       />
       <Moon
         className={cn(
-          "pointer-events-none absolute size-3.5 transition-opacity duration-200",
+          "pointer-events-none absolute size-4 transition-opacity duration-200",
           dark ? "opacity-0" : "opacity-100",
         )}
         strokeWidth={2}

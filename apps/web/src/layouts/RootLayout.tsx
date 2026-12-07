@@ -9,13 +9,13 @@ export function RootLayout() {
   const reduce = useReducedMotion();
 
   return (
-    <div className="flex min-h-screen flex-col bg-fog">
+    <div className="flex min-h-dvh flex-col bg-fog">
       <SiteHeader />
-      <div className="relative flex-1">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}
-            className="min-h-full"
+            className="flex w-full min-h-[calc(100dvh-3rem)] flex-1 flex-col sm:min-h-[calc(100dvh-3.5rem)]"
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? undefined : { opacity: 0, y: -4 }}

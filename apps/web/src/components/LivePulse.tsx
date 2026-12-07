@@ -23,7 +23,7 @@ export function LivePulse({ active, speaking, className }: LivePulseProps) {
       {bars.map((base, i) => (
         <motion.span
           key={i}
-          className="w-[3px] origin-bottom rounded-full bg-blue"
+          className="w-[3px] origin-bottom rounded-full bg-live"
           animate={
             reduce
               ? { height: 6, opacity: active ? 1 : 0.35 }

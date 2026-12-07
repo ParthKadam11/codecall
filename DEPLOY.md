@@ -44,6 +44,19 @@ cp .env.example .env
 nano .env
 ```
 
+**Google sign-in + key wallet (recommended for demos):**
+
+```bash
+# Web client ID from Google Cloud Console → APIs & Services → Credentials
+# Authorized JavaScript origins must include https://codecall.parthkadam.tech
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+SESSION_SECRET=  # openssl rand -hex 32
+WALLET_MASTER_KEY=  # openssl rand -hex 32 (do not rotate lightly)
+CORS_ORIGIN=https://codecall.parthkadam.tech
+```
+
+Keys are stored encrypted in SQLite (`DATA_DIR/users.sqlite`), not as browser plaintext. After sign-in, Settings → Save writes the wallet; voice sessions load it automatically.
+
 **Required for a BYOK platform deploy:**
 
 | Variable | Purpose |

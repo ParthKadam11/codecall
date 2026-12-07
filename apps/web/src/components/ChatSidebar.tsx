@@ -132,7 +132,7 @@ export function ChatSidebar({
                       onDelete(chat.id);
                     }}
                     className={cn(
-                      "absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 shrink-0 cursor-pointer items-center justify-center rounded-full text-mute",
+                      "absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 shrink-0 cursor-pointer items-center justify-center rounded-lg text-mute",
                       "opacity-0 transition-opacity group-hover/chat:opacity-100 hover:bg-danger-soft hover:text-danger",
                       "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
                       active && "opacity-100",

@@ -475,7 +475,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           {meta?.set ? (
             <button
               type="button"
-                                className="h-10 shrink-0 cursor-pointer rounded-full bg-fill px-3 text-[11px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                                className="h-10 shrink-0 cursor-pointer rounded-lg bg-fill px-3 text-[11px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
               onClick={() => setSecrets((s) => ({ ...s, [key]: "" }))}
             >
               Clear
@@ -498,7 +498,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-rule/40 bg-fog shadow-[0_24px_80px_rgba(0,0,0,0.28)]"
+        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-rule/50 bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-rule/50 px-5 py-4">
           <div className="min-w-0 flex-1">
@@ -509,12 +509,12 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               Settings
             </h2>
             <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
-              Bring your own keys · applied to your live session only
+              Bring your own keys. Applied to your live session only.
             </p>
           </div>
           <button
             type="button"
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
             aria-label="Close settings"
             onClick={onClose}
           >
@@ -656,7 +656,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                     ) : null}
                     {llmProvider === "openrouter" ? (
                       <p className="text-[12px] font-medium text-mute sm:col-span-2">
-                        OpenRouter preset uses https://openrouter.ai/api/v1 —
+                        OpenRouter preset uses https://openrouter.ai/api/v1.
                         set an LLM API key (or OpenAI key).
                       </p>
                     ) : null}

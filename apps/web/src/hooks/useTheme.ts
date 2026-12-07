@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { applyTheme, readTheme, toggleTheme, type Theme } from "../lib/theme";
 
-export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => readTheme());
+type ThemeContextValue = {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  toggle: () => void;
+};
 
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>(() => readTheme());
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -16,15 +29,35 @@ export function useTheme() {
       } catch {
         return;
       }
-      setTheme(mq.matches ? "dark" : "light");
+      const next: Theme = mq.matches ? "dark" : "light";
+      applyTheme(next);
+      setThemeState(next);
     };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  const toggle = useCallback(() => {
-    setTheme((t) => toggleTheme(t));
+  const setTheme = useCallback((next: Theme) => {
+    applyTheme(next);
+    setThemeState(next);
   }, []);
 
-  return { theme, setTheme, toggle };
+  const toggle = useCallback(() => {
+    setThemeState((current) => toggleTheme(current));
+  }, []);
+
+  const value = useMemo(
+    () => ({ theme, setTheme, toggle }),
+    [theme, setTheme, toggle],
+  );
+
+  return createElement(ThemeContext.Provider, { value }, children);
+}
+
+export function useTheme(): ThemeContextValue {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) {
+    throw new Error("useTheme must be used within ThemeProvider");
+  }
+  return ctx;
 }

@@ -44,20 +44,20 @@
 }
 
 [data-theme="dark"] {
-  --ink: #eef1f5;
-  --mute: #9aa3b2;
-  --fog: #0a0c10;
-  --snow: #141820;
-  --rule: #2a3140;
-  --accent: #eef1f5;
+  --ink: #f2f2f2;
+  --mute: #a3a3a3;
+  --fog: #0c0c0c;
+  --snow: #141414;
+  --rule: #2a2a2a;
+  --accent: #f2f2f2;
   --accent-hover: #ffffff;
-  --accent-soft: rgba(238, 241, 245, 0.12);
+  --accent-soft: rgba(242, 242, 242, 0.1);
   --live: #3dcf7a;
   --warn: #ff9f0a;
   --danger: #ff5c5c;
   --danger-soft: rgba(255, 92, 92, 0.18);
-  --fill: #1c2230;
-  --elevated: #12161f;
+  --fill: #1a1a1a;
+  --elevated: #141414;
   --ember: #e07a3a;
   color-scheme: dark;
 }
@@ -73,6 +73,12 @@
     overflow-x: clip;
   }
 
+  /* Kill color transitions for one frame while data-theme flips. */
+  html.theme-switching,
+  html.theme-switching * {
+    transition: none !important;
+  }
+
   body {
     @apply bg-fog font-sans text-ink antialiased;
     overflow-x: clip;
@@ -81,12 +87,7 @@
   }
 
   [data-theme="dark"] body {
-    background-image: radial-gradient(
-      900px 480px at 80% -8%,
-      color-mix(in srgb, var(--ember) 12%, transparent),
-      transparent 55%
-    );
-    background-attachment: fixed;
+    background-image: none;
   }
 
   ::selection {

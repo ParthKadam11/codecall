@@ -9,13 +9,30 @@ export function readTheme(): Theme {
   return "light";
 }
 
+/** Apply theme before paint; suppress transitions for one frame to avoid flicker. */
 export function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  const switching = "theme-switching";
+  root.classList.add(switching);
+  root.dataset.theme = theme;
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", theme === "dark" ? "#0c0c0c" : "#ffffff");
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, theme);
   } catch {
     /* ignore */
   }
+
+  // Drop the suppress flag after styles have committed.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      root.classList.remove(switching);
+    });
+  });
 }
 
 export function toggleTheme(current: Theme): Theme {

@@ -233,8 +233,17 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
       arguments: parseArgs(c.function?.arguments),
     }));
 
-    // gpt-oss sometimes parks prose in `reasoning` while content is briefly empty.
-    const content = (msg?.content ?? "").trim() || "";
+    // gpt-oss sometimes parks prose in `reasoning` while content is empty.
+    let content = (msg?.content ?? "").trim();
+    if (!content && !toolCalls.length) {
+      const reasoning = (msg?.reasoning ?? "").trim();
+      // Last sentence of reasoning is often the drafted answer.
+      const sentences = reasoning
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      content = sentences.at(-1) || reasoning.slice(0, 220);
+    }
     return {
       content,
       toolCalls,

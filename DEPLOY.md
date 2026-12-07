@@ -31,7 +31,7 @@ docker compose version
 ## 2. Clone the repo
 
 ```bash
-git clone https://github.com/<your-org>/codecall.git
+git clone https://github.com/ParthKadam11/codecall.git
 cd codecall
 ```
 
@@ -53,7 +53,7 @@ nano .env
 **Useful optional ops knobs:**
 
 ```bash
-CORS_ORIGIN=https://yourdomain.com
+CORS_ORIGIN=https://codecall.parthkadam.tech
 GITHUB_TOKEN=                 # optional; shared rate-limit headroom for tarball ingest
 VOICE_DAILY_BUDGET_USD=5
 LLM_DAILY_BUDGET_USD=5
@@ -66,7 +66,7 @@ A minimal `.env`:
 
 ```bash
 ADMIN_TOKEN=change-me-to-something-strong
-CORS_ORIGIN=https://yourdomain.com
+CORS_ORIGIN=https://codecall.parthkadam.tech
 ```
 
 Do **not** put Groq / Deepgram / Cartesia keys in `.env` unless you intentionally want an operator-paid hosted path for everyone. Visitors bring their own keys in the UI.
@@ -91,7 +91,7 @@ curl -sS http://127.0.0.1:8080/health | python3 -m json.tool
 docker compose logs -f server
 ```
 
-Open `http://<your-vps-ip>:8080` → **Settings** → paste an LLM key → Start a session → index a public repo → ask in text.
+Open `https://codecall.parthkadam.tech` (or `http://127.0.0.1:8080` on the host) → **Settings** → paste an LLM key → Start a session → index a public repo → ask in text.
 
 ---
 
@@ -105,7 +105,7 @@ Open `http://<your-vps-ip>:8080` → **Settings** → paste an LLM key → Start
 # /etc/nginx/sites-available/codecall
 server {
     listen 80;
-    server_name yourdomain.com;
+    server_name codecall.parthkadam.tech;
 
     location / {
         proxy_pass http://127.0.0.1:8080;
@@ -122,10 +122,10 @@ server {
 
 ```bash
 sudo apt-get install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d yourdomain.com
+sudo certbot --nginx -d codecall.parthkadam.tech
 ```
 
-Set `CORS_ORIGIN=https://yourdomain.com` and `docker compose restart server`.
+Set `CORS_ORIGIN=https://codecall.parthkadam.tech` and `docker compose restart server`.
 
 ---
 

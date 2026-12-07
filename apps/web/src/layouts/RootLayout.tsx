@@ -15,7 +15,7 @@ export function RootLayout() {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={location.pathname}
-            className="flex w-full min-h-[calc(100dvh-3rem)] flex-1 flex-col sm:min-h-[calc(100dvh-3.5rem)]"
+            className="flex w-full min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] flex-1 flex-col"
             initial={reduce ? false : pageSwap.initial}
             animate={pageSwap.animate}
             exit={reduce ? undefined : pageSwap.exit}

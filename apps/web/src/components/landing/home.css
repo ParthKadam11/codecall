@@ -7,14 +7,22 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* Match .page-y rhythm used on /how and /signup */
-  padding-block: 2.5rem;
+  padding-block: 1.5rem;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
   background: var(--fog);
 }
 
 @media (min-width: 640px) {
   .home {
     padding-block: 3.5rem;
+    padding-bottom: 3.5rem;
+  }
+}
+
+@media (max-height: 700px) {
+  .home {
+    justify-content: flex-start;
+    padding-block: 1rem 1.25rem;
   }
 }
 
@@ -26,7 +34,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 1.25rem;
   margin-inline: auto;
   text-align: center;
 }
@@ -67,6 +75,9 @@
   flex-shrink: 0;
   place-items: center;
   margin-inline: auto;
+  width: 100%;
+  max-width: min(100%, 22rem);
+  overflow: hidden;
 }
 
 .home-flow {
@@ -75,9 +86,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem 0.65rem;
+  gap: 0.45rem 0.55rem;
   width: 100%;
-  max-width: 22rem;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -86,6 +97,7 @@
 @media (min-width: 640px) {
   .home-flow {
     max-width: 36rem;
+    gap: 0.5rem 0.65rem;
   }
 }
 
@@ -121,16 +133,16 @@
 .home-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.85rem, 7.5vw, 3rem);
+  font-size: clamp(1.7rem, 7vw, 3rem);
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 1.05;
+  line-height: 1.08;
   color: var(--ink);
   text-wrap: balance;
 }
 
 .home-lead {
-  margin: 0.75rem auto 0;
+  margin: 0.65rem auto 0;
   max-width: 28rem;
   font-size: 15px;
   font-weight: 500;
@@ -150,13 +162,19 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: min(13rem, 58vw);
+  width: min(11rem, 68vw);
   aspect-ratio: 1;
 }
 
 @media (min-width: 640px) {
   .home-orb-wrap {
     width: min(17.5rem, 72vw);
+  }
+}
+
+@media (max-height: 700px) {
+  .home-orb-wrap {
+    width: min(9.5rem, 52vw);
   }
 }
 
@@ -179,8 +197,8 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: min(8.5rem, 52vw);
-  height: min(8.5rem, 52vw);
+  width: min(7.25rem, 48vw);
+  height: min(7.25rem, 48vw);
   border-radius: 50%;
   border: 1px solid var(--rule);
   background: var(--fog);
@@ -192,6 +210,13 @@
   .home-orb-frame {
     width: 11.5rem;
     height: 11.5rem;
+  }
+}
+
+@media (max-height: 700px) {
+  .home-orb-frame {
+    width: min(6.25rem, 42vw);
+    height: min(6.25rem, 42vw);
   }
 }
 
@@ -210,7 +235,6 @@
   display: block;
   max-width: 100%;
   max-height: 100%;
-  /* Never CSS-upscale a low-res bitmap; HeroOrb paints at device pixels. */
   image-rendering: auto;
 }
 
@@ -220,10 +244,11 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  max-width: calc(100% - 0.5rem);
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: color-mix(in srgb, var(--fog) 94%, transparent);
-  padding: 0.3rem 0.55rem;
+  padding: 0.28rem 0.5rem;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -231,6 +256,9 @@
   color: var(--ink);
   backdrop-filter: blur(10px);
   box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 7%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (min-width: 640px) {
@@ -242,19 +270,37 @@
 }
 
 .home-chip[data-pos="tl"] {
-  top: 10%;
-  left: 0;
+  top: 6%;
+  left: 4%;
 }
 
 .home-chip[data-pos="br"] {
-  right: 0;
-  bottom: 12%;
+  right: 4%;
+  bottom: 8%;
   color: var(--mute);
+}
+
+@media (min-width: 640px) {
+  .home-stage {
+    max-width: none;
+    overflow: visible;
+  }
+
+  .home-chip[data-pos="tl"] {
+    top: 8%;
+    left: 2%;
+  }
+
+  .home-chip[data-pos="br"] {
+    right: 2%;
+    bottom: 10%;
+  }
 }
 
 .home-chip-dot {
   width: 0.4rem;
   height: 0.4rem;
+  flex-shrink: 0;
   border-radius: 999px;
   background: var(--ink);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink) 28%, transparent);
@@ -301,7 +347,8 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* Marketing motion only on fine pointers / taller screens — skip noisy float on phones. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 640px) {
   .home-chip-dot {
     animation: home-ping 1.7s ease-out infinite;
   }

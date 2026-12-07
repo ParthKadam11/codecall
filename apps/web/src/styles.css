@@ -90,6 +90,8 @@
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   [data-theme="dark"] body {
@@ -169,23 +171,17 @@
   }
 
   .shell {
-    @apply mx-auto w-full max-w-6xl px-5 sm:px-6;
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
 
   /* Shared marketing / content page vertical rhythm (matches header shell). */
   .page-y {
-    @apply py-10 sm:py-14;
+    @apply py-8 sm:py-14;
   }
 
-  /* Fill viewport under sticky header (h-12 / sm:h-14). */
+  /* Fill viewport under sticky header (safe-top + h-14). */
   .page-fill {
-    min-height: calc(100dvh - 3rem);
-  }
-
-  @media (min-width: 640px) {
-    .page-fill {
-      min-height: calc(100dvh - 3.5rem);
-    }
+    min-height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px));
   }
 
   .panel {
@@ -193,7 +189,26 @@
   }
 
   .chip {
-    @apply inline-flex h-7 items-center rounded-md bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em];
+    @apply inline-flex h-7 max-w-full items-center truncate rounded-md bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em];
+  }
+
+  /* Icon controls: ≥44px on touch, denser on fine pointers. */
+  .touch-icon {
+    @apply inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .touch-icon {
+      @apply size-8;
+    }
+  }
+
+  .safe-pb {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .safe-pt {
+    padding-top: max(0px, env(safe-area-inset-top, 0px));
   }
 }
 
@@ -217,12 +232,30 @@
   }
 }
 
+@keyframes cc-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .cc-backdrop {
   animation: cc-fade-in 250ms var(--ease-out) both;
 }
 
 .cc-modal {
-  animation: cc-modal-in 250ms var(--ease-out) both;
+  animation: cc-sheet-in 280ms var(--ease-out) both;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  .cc-modal {
+    animation-name: cc-modal-in;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -646,7 +646,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
   return (
     <div
-      className="cc-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6"
+      className="cc-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -656,8 +656,12 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="cc-modal flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-rule bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
+        className="cc-modal flex max-h-[min(92dvh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-rule bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)] sm:rounded-md"
       >
+        <div
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-rule sm:hidden"
+          aria-hidden
+        />
         <div className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">
             <h2
@@ -672,7 +676,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           </div>
           <button
             type="button"
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+            className="touch-icon text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
             aria-label="Close settings"
             onClick={onClose}
           >
@@ -1277,7 +1281,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-rule px-4 py-3 sm:px-5">
+          <div className="safe-pb flex shrink-0 items-center justify-end gap-2 border-t border-rule px-4 pt-3 sm:px-5 sm:pb-3">
             <Button type="button" variant="ghost" onClick={onClose}>
               Close
             </Button>

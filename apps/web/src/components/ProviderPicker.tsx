@@ -108,7 +108,7 @@ export function ProviderPicker({
   const llmOpts = forKind("llm", selection.llm);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-3 sm:gap-3">
       <SelectField
         label="Listen"
         hint="STT"

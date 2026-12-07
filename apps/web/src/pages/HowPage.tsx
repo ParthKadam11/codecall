@@ -26,7 +26,7 @@ export function HowPage() {
   const reduce = useReducedMotion();
 
   return (
-    <main className="shell page-y max-w-2xl">
+    <main className="shell page-y safe-pb max-w-2xl">
       <motion.div
         initial={reduce ? false : contentEnter.initial}
         animate={contentEnter.animate}

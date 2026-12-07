@@ -22,8 +22,9 @@ type SelectProps = {
 };
 
 const triggerSize = {
-  sm: "h-9 px-3 text-[13px]",
-  md: "h-10 px-3.5 text-[14px]",
+  // ≥44px on mobile for touch; denser on sm+
+  sm: "h-11 px-3 text-[16px] sm:h-9 sm:text-[13px]",
+  md: "h-11 px-3.5 text-[16px] sm:h-10 sm:text-[14px]",
 } as const;
 
 /**
@@ -89,14 +90,14 @@ export function Select({
             "data-[state=open]:animate-none",
           )}
         >
-          <SelectPrimitive.Viewport className="p-1.5">
+          <SelectPrimitive.Viewport className="p-1 sm:p-1.5">
             {options.map((o) => (
               <SelectPrimitive.Item
                 key={o.value}
                 value={o.value}
                 disabled={o.disabled}
                 className={cn(
-                  "relative flex cursor-pointer items-center gap-2 rounded-md py-2 pr-3 pl-8 text-[13px] font-semibold tracking-[-0.01em] text-ink outline-none select-none",
+                  "relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md py-2.5 pr-3 pl-8 text-[15px] font-semibold tracking-[-0.01em] text-ink outline-none select-none sm:min-h-0 sm:py-2 sm:text-[13px]",
                   "data-[highlighted]:bg-fill data-[highlighted]:text-ink",
                   "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
                   "data-[state=checked]:bg-accent-soft",

@@ -48,11 +48,20 @@ export function loadGoogleGis(): Promise<void> {
   return scriptPromise;
 }
 
+/** GIS standard button width is clamped by Google (~200–400). */
+export function gisButtonWidth(px: number): number {
+  if (!Number.isFinite(px) || px <= 0) return 220;
+  return Math.max(200, Math.min(400, Math.round(px)));
+}
+
 export async function renderGoogleButton(
   parent: HTMLElement,
   clientId: string,
   onCredential: (jwt: string) => void,
-  options?: { theme?: "outline" | "filled_black" | "filled_blue" },
+  options?: {
+    theme?: "outline" | "filled_black" | "filled_blue";
+    width?: number;
+  },
 ): Promise<void> {
   await loadGoogleGis();
   const gis = window.google?.accounts?.id;
@@ -66,13 +75,16 @@ export async function renderGoogleButton(
     auto_select: false,
     cancel_on_tap_outside: true,
   });
+  const width = gisButtonWidth(
+    options?.width ?? parent.getBoundingClientRect().width ?? 220,
+  );
   gis.renderButton(parent, {
     type: "standard",
     theme: options?.theme ?? "outline",
-    size: "medium",
+    size: "large",
     text: "signin_with",
     shape: "rectangular",
     logo_alignment: "left",
-    width: 220,
+    width,
   });
 }

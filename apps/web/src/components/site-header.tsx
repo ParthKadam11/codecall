@@ -21,11 +21,11 @@ export function SiteHeader() {
     <>
       <header
         className={cn(
-          "z-40 shrink-0 border-b border-rule/80 bg-fog",
+          "z-40 shrink-0 border-b border-rule/80 bg-fog pt-[env(safe-area-inset-top,0px)]",
           isHome ? "relative" : "sticky top-0 backdrop-blur-md",
         )}
       >
-        <div className="shell flex h-12 flex-nowrap items-center justify-between gap-2 sm:h-14 sm:gap-3">
+        <div className="shell flex h-14 flex-nowrap items-center justify-between gap-2 sm:h-14 sm:gap-3">
           <NavLink
             to="/"
             className="group flex min-w-0 shrink items-center gap-2 text-ink transition-opacity hover:opacity-75 focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:gap-2.5"
@@ -36,9 +36,9 @@ export function SiteHeader() {
             </span>
           </NavLink>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2.5">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 sm:gap-2.5">
             <nav
-              className="flex flex-nowrap items-center gap-0.5 text-[13px] font-semibold tracking-[-0.015em] sm:gap-1"
+              className="flex flex-nowrap items-center gap-1 text-[13px] font-semibold tracking-[-0.015em]"
               aria-label="Primary"
             >
               {showAppChrome ? (
@@ -65,7 +65,7 @@ export function SiteHeader() {
                   to="/signup"
                   className={({ isActive }) =>
                     cn(
-                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
+                      "inline-flex h-11 items-center rounded-md border px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:h-8 sm:px-3",
                       isActive || isSignup
                         ? "border-ink bg-ink text-fog"
                         : "border-ink text-ink hover:bg-ink hover:text-fog",
@@ -78,7 +78,7 @@ export function SiteHeader() {
                 // Signed in: Open session everywhere except /session itself
                 <NavLink
                   to="/session"
-                  className="inline-flex h-8 items-center rounded-md border border-ink px-2.5 text-ink transition-colors hover:bg-ink hover:text-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3"
+                  className="inline-flex h-11 items-center rounded-md border border-ink px-3 text-ink transition-colors hover:bg-ink hover:text-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:h-8 sm:px-3"
                 >
                   <span className="sm:hidden">Open</span>
                   <span className="hidden sm:inline">Open session</span>
@@ -86,20 +86,20 @@ export function SiteHeader() {
               )}
             </nav>
 
-            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               {signedIn && user && !isHome ? (
                 <>
                   {user.picture ? (
                     <img
                       src={user.picture}
                       alt=""
-                      className="size-7 rounded-full border border-rule object-cover"
+                      className="size-8 rounded-full border border-rule object-cover sm:size-7"
                       referrerPolicy="no-referrer"
                     />
                   ) : null}
                   <button
                     type="button"
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                    className="touch-icon text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
                     aria-label="Sign out"
                     onClick={() => void logout()}
                   >
@@ -107,12 +107,12 @@ export function SiteHeader() {
                   </button>
                 </>
               ) : null}
-              <ThemeToggle className="size-8" />
+              <ThemeToggle className="touch-icon" />
               {showAppChrome ? (
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                  className="touch-icon relative text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
                   aria-label="Open settings"
                 >
                   <Settings

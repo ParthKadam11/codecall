@@ -1154,11 +1154,11 @@ export function SessionPage() {
         aria-label="Text message"
         autoComplete="off"
         spellCheck={false}
-        className="h-10 min-h-0 min-w-0 flex-1 rounded-md px-3 text-[13px] sm:px-3.5"
+        className="h-11 min-h-0 min-w-0 flex-1 rounded-md px-3 sm:h-10 sm:px-3.5"
       />
       <Button
         variant="solid"
-        className="h-10 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
+        className="h-11 shrink-0 rounded-md px-3.5 text-[14px] sm:h-10 sm:px-4 sm:text-[13px]"
         disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
         onClick={sendText}
       >
@@ -1170,10 +1170,10 @@ export function SessionPage() {
   const empty = transcript.length === 0 && !partial;
 
   return (
-    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-3 sm:h-[calc(100dvh-3.5rem)] sm:py-4">
+    <main className="shell relative flex h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] flex-col overflow-hidden py-2 sm:py-4">
       <ImpactFlash active={flash} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden sm:gap-3">
         <section
           className="flex shrink-0 flex-col gap-2"
           aria-labelledby="repo-section-title"
@@ -1214,12 +1214,12 @@ export function SessionPage() {
               autoComplete="off"
               spellCheck={false}
               disabled={Boolean(repo) || busy}
-              className="h-9 min-h-0 min-w-0 flex-1 rounded-md px-3 text-[13px] disabled:opacity-70 sm:px-3.5"
+              className="h-11 min-h-0 min-w-0 flex-1 rounded-md px-3 disabled:opacity-70 sm:h-9 sm:px-3.5"
             />
             {repo ? (
               <Button
                 variant="quiet"
-                className="h-9 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
+                className="h-11 shrink-0 rounded-md px-3.5 text-[14px] sm:h-9 sm:px-4 sm:text-[13px]"
                 disabled={busy || liveActive}
                 onClick={onUnlink}
               >
@@ -1228,7 +1228,7 @@ export function SessionPage() {
             ) : (
               <Button
                 variant="solid"
-                className="h-9 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
+                className="h-11 shrink-0 rounded-md px-3.5 text-[14px] sm:h-9 sm:px-4 sm:text-[13px]"
                 disabled={busy || !url.trim()}
                 onClick={() => void onIndex()}
               >
@@ -1245,7 +1245,7 @@ export function SessionPage() {
             {wsStatus !== "open" ? (
               <Button
                 variant="ghost"
-                className="h-9 shrink-0 px-2.5 text-[13px] sm:px-3"
+                className="touch-icon shrink-0 sm:h-9 sm:w-auto sm:px-3"
                 onClick={reconnect}
                 aria-label="Reconnect"
               >
@@ -1348,7 +1348,7 @@ export function SessionPage() {
           className="panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
           aria-labelledby="conversation-section-title"
         >
-          <div className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-3 sm:h-14 sm:gap-3 sm:px-4">
+          <div className="flex h-14 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-2.5 sm:h-14 sm:gap-3 sm:px-4">
             <ThinkingOrb
               state={orbState(callState, voiceStarting, wsStatus)}
               size={32}
@@ -1377,14 +1377,14 @@ export function SessionPage() {
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               {!liveActive ? (
                 <button
                   type="button"
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-fog sm:px-3",
+                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[13px] font-semibold tracking-[-0.01em] text-fog sm:h-8 sm:px-3 sm:text-[12px]",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
@@ -1400,7 +1400,7 @@ export function SessionPage() {
                   type="button"
                   onClick={pauseVoice}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-fill px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-ink sm:px-3",
+                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-fill px-3.5 text-[13px] font-semibold tracking-[-0.01em] text-ink sm:h-8 sm:px-3 sm:text-[12px]",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
                     "hover:bg-accent-soft",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
@@ -1520,7 +1520,7 @@ export function SessionPage() {
                       </article>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 justify-center border-t border-rule px-3 py-3 sm:px-4">
+                  <div className="safe-pb flex shrink-0 justify-center border-t border-rule px-3 pt-3 sm:px-4 sm:pb-3">
                     {composer}
                   </div>
                 </>

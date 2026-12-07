@@ -12,14 +12,15 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       onClick={toggle}
       className={cn(
-        "relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-mute transition-[transform,background-color,color,opacity] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 active:scale-[0.97]",
+        "relative text-mute transition-[transform,background-color,color,opacity] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 active:scale-[0.97]",
+        !className?.includes("touch-icon") && "touch-icon",
         className,
       )}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       <Sun
         className={cn(
-          "pointer-events-none absolute size-4 transition-opacity duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
+          "pointer-events-none absolute inset-0 m-auto size-4 transition-opacity duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
           dark ? "opacity-100" : "opacity-0",
         )}
         strokeWidth={2}
@@ -27,7 +28,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       />
       <Moon
         className={cn(
-          "pointer-events-none absolute size-4 transition-opacity duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
+          "pointer-events-none absolute inset-0 m-auto size-4 transition-opacity duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
           dark ? "opacity-0" : "opacity-100",
         )}
         strokeWidth={2}

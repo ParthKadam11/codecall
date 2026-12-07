@@ -31,7 +31,7 @@ function formatWhen(ts: number): string {
 }
 
 const iconBtn =
-  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25";
+  "touch-icon text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25";
 
 /** Chat list nested inside the conversation window. */
 export function ChatSidebar({
@@ -45,7 +45,7 @@ export function ChatSidebar({
 }: Props) {
   if (collapsed) {
     return (
-      <aside className="flex w-10 shrink-0 flex-col items-center gap-2 border-r border-rule bg-fog py-3 sm:w-12">
+      <aside className="flex w-12 shrink-0 flex-col items-center gap-1.5 border-r border-rule bg-fog py-2 sm:w-12 sm:gap-2 sm:py-3">
         <button
           type="button"
           onClick={onToggleCollapsed}
@@ -58,7 +58,7 @@ export function ChatSidebar({
         <button
           type="button"
           onClick={onNew}
-          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md bg-accent text-fog transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+          className="touch-icon shrink-0 cursor-pointer bg-accent text-fog transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
           aria-label="New chat"
           title="New chat"
         >
@@ -82,7 +82,7 @@ export function ChatSidebar({
           "md:relative md:inset-auto md:z-auto md:w-[15rem] md:shrink-0 md:shadow-none",
         )}
       >
-        <div className="flex h-12 shrink-0 items-center gap-1 border-b border-rule px-2 sm:h-14 sm:px-3">
+        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-rule px-2 sm:px-3">
           <p className="type-title min-w-0 flex-1 truncate px-1.5 text-[14px] text-ink sm:text-[15px]">
             Chats
           </p>
@@ -144,7 +144,7 @@ export function ChatSidebar({
                         onDelete(chat.id);
                       }}
                       className={cn(
-                        "absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 shrink-0 cursor-pointer items-center justify-center rounded-md text-mute",
+                        "absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 shrink-0 cursor-pointer items-center justify-center rounded-md text-mute sm:size-7",
                         "opacity-100 transition-opacity hover:bg-danger-soft hover:text-danger md:opacity-0 md:group-hover/chat:opacity-100",
                         "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
                         active && "md:opacity-100",

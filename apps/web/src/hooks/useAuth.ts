@@ -13,11 +13,16 @@ let bootPromise: Promise<AuthConfig> | null = null;
 function bootAuth(): Promise<AuthConfig> {
   if (!bootPromise) {
     bootPromise = (async () => {
-      const cfg = await fetchAuthConfig().catch(
-        (): AuthConfig => ({ googleEnabled: false, googleClientId: null }),
-      );
-      await fetchMe().catch(() => null);
-      return cfg;
+      try {
+        const cfg = await fetchAuthConfig();
+        await fetchMe().catch(() => null);
+        return cfg;
+      } catch {
+        // Don't cache a hard failure — server may still be booting on localhost.
+        bootPromise = null;
+        await fetchMe().catch(() => null);
+        return { googleEnabled: false, googleClientId: null };
+      }
     })();
   }
   return bootPromise;

@@ -5,7 +5,7 @@ import { BrandMark } from "../components/BrandMark";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
 import { completeGoogleLogin } from "../lib/completeGoogleLogin";
-import { renderGoogleButton } from "../lib/googleGis";
+import { gisButtonWidth, renderGoogleButton } from "../lib/googleGis";
 import { contentEnter } from "../lib/motion";
 import { cn } from "../lib/cn";
 
@@ -50,35 +50,56 @@ export function SignupPage() {
 
   useEffect(() => {
     if (!ready || !googleEnabled || !googleClientId || signedIn) return;
-    if (!btnHost.current) return;
+    const host = btnHost.current;
+    if (!host) return;
     let cancelled = false;
-    setGisReady(false);
-    void renderGoogleButton(
-      btnHost.current,
-      googleClientId,
-      async (credential) => {
-        if (cancelled) return;
-        setBusy(true);
-        setError(null);
-        try {
-          await completeGoogleLogin(credential);
-          navigate("/session", { replace: true });
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "Sign-in failed");
-        } finally {
-          setBusy(false);
-        }
-      },
-      { theme: dark ? "filled_black" : "outline" },
-    )
-      .then(() => {
-        if (!cancelled) setGisReady(true);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Google unavailable");
-      });
+    let resizeTimer: number | null = null;
+
+    const mount = () => {
+      if (cancelled || !btnHost.current) return;
+      setGisReady(false);
+      const width = gisButtonWidth(
+        btnHost.current.parentElement?.getBoundingClientRect().width ??
+          btnHost.current.getBoundingClientRect().width,
+      );
+      void renderGoogleButton(
+        btnHost.current,
+        googleClientId,
+        async (credential) => {
+          if (cancelled) return;
+          setBusy(true);
+          setError(null);
+          try {
+            await completeGoogleLogin(credential);
+            navigate("/session", { replace: true });
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Sign-in failed");
+          } finally {
+            setBusy(false);
+          }
+        },
+        { theme: dark ? "filled_black" : "outline", width },
+      )
+        .then(() => {
+          if (!cancelled) setGisReady(true);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : "Google unavailable");
+          }
+        });
+    };
+
+    mount();
+    const onResize = () => {
+      if (resizeTimer != null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(mount, 180);
+    };
+    window.addEventListener("resize", onResize);
     return () => {
       cancelled = true;
+      if (resizeTimer != null) window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
     };
   }, [ready, googleEnabled, googleClientId, signedIn, navigate, dark]);
 
@@ -87,15 +108,26 @@ export function SignupPage() {
   }
 
   return (
-    <main className="shell flex flex-1 flex-col">
+    <main className="shell flex flex-1 flex-col safe-pb">
       <motion.section
-        className="page-fill page-y grid flex-1 grid-cols-1 gap-10 md:grid-cols-2 md:items-center md:gap-12"
+        className="page-fill page-y grid flex-1 grid-cols-1 gap-8 md:grid-cols-2 md:items-center md:gap-12"
         initial={reduce ? false : contentEnter.initial}
         animate={contentEnter.animate}
       >
-        <div className="flex flex-col justify-center gap-6 border-b border-rule/70 pb-10 md:border-b-0 md:border-r md:pb-0 md:pr-12">
+        {/* Headline first on mobile; auth column leads on desktop. */}
+        <div className="order-1 flex flex-col justify-center gap-3 md:order-2">
+          <h1 className="font-display text-[clamp(1.7rem,6.5vw,3rem)] font-bold leading-[1.08] tracking-[-0.04em] text-ink">
+            Sign up to talk to any public repo
+          </h1>
+          <p className="type-body max-w-md text-[15px] text-mute sm:text-[16px]">
+            Short spoken answers with real file cites. Bring your own keys.
+            They stay in your wallet after you sign in.
+          </p>
+        </div>
+
+        <div className="order-2 flex flex-col justify-center gap-5 border-t border-rule/70 pt-8 md:order-1 md:gap-6 md:border-t-0 md:border-r md:pt-0 md:pr-12">
           <div className="space-y-3">
-            <BrandMark className="size-12 sm:size-14" />
+            <BrandMark className="size-11 sm:size-14" />
             <p className="text-[13px] font-semibold tracking-[-0.02em] text-mute">
               Continue to CodeCall
             </p>
@@ -104,13 +136,9 @@ export function SignupPage() {
           <div className="space-y-3">
             {googleEnabled ? (
               <>
-                {/*
-                  Custom face for dark mode: GIS iframe stays clickable on top
-                  (near-invisible) so we never show Google's white outline chip.
-                */}
                 <div
                   className={cn(
-                    "relative h-10 w-[220px]",
+                    "relative h-11 w-full max-w-[400px] sm:h-10 sm:w-[220px]",
                     busy && "pointer-events-none opacity-60",
                   )}
                 >
@@ -129,7 +157,7 @@ export function SignupPage() {
                   </div>
                   <div
                     ref={btnHost}
-                    className="absolute inset-0 z-10 overflow-hidden opacity-[0.011] [&_div]:!h-full [&_div]:!w-full [&_iframe]:!h-full [&_iframe]:!min-h-full [&_iframe]:!w-full"
+                    className="absolute inset-0 z-10 overflow-hidden opacity-[0.02] [&_div]:!h-full [&_div]:!w-full [&_iframe]:!h-full [&_iframe]:!min-h-full [&_iframe]:!w-full"
                   />
                 </div>
                 <p className="max-w-xs text-[13px] font-medium leading-snug text-mute">
@@ -152,16 +180,6 @@ export function SignupPage() {
               </p>
             ) : null}
           </div>
-        </div>
-
-        <div className="flex flex-col justify-center gap-3">
-          <h1 className="font-display text-[clamp(1.85rem,5vw,3rem)] font-bold leading-[1.05] tracking-[-0.04em] text-ink">
-            Sign up to talk to any public repo
-          </h1>
-          <p className="type-body max-w-md text-[15px] text-mute sm:text-[16px]">
-            Short spoken answers with real file cites. Bring your own keys.
-            They stay in your wallet after you sign in.
-          </p>
         </div>
       </motion.section>
     </main>

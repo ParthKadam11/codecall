@@ -15,7 +15,7 @@ const buttonVariants = cva(
         quiet: "bg-fill text-ink hover:brightness-[0.97]",
       },
       size: {
-        md: "px-3.5 py-2",
+        md: "min-h-11 px-3.5 py-2.5 sm:min-h-0 sm:py-2",
         lg: "h-11 px-5 text-[15px]",
       },
     },

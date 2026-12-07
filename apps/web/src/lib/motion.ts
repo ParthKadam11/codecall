@@ -37,7 +37,13 @@ export const pageSwap = {
   transition: { duration: 0.18, ease: easeOut },
 };
 
-/** Marketing hero: non-uniform wave (lead travels more). */
+/** Marketing hero: non-uniform wave (lead travels more). Keep travel short on phones. */
+const heroTravel =
+  typeof window !== "undefined" &&
+  window.matchMedia("(max-width: 639px)").matches
+    ? 6
+    : 12;
+
 export const heroContainer = {
   initial: {},
   animate: {
@@ -49,7 +55,7 @@ export const heroContainer = {
 };
 
 export const heroLead = {
-  initial: { opacity: 0, y: 12 },
+  initial: { opacity: 0, y: heroTravel },
   animate: {
     opacity: 1,
     y: 0,
@@ -58,7 +64,7 @@ export const heroLead = {
 };
 
 export const heroSupport = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: Math.max(4, heroTravel - 4) },
   animate: {
     opacity: 1,
     y: 0,

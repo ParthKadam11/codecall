@@ -11,22 +11,21 @@ pnpm --filter @codecall/shared build
 pnpm dev               # API :8787, Vite :5173
 ```
 
-Open http://127.0.0.1:5173 — Settings for provider keys (stored server-side under `DATA_DIR`).
+Open http://127.0.0.1:5173 → Settings to add provider keys (stored server-side).
 
-## Deploy (Compose + Caddy)
+## Deploy on a VPS
 
-Aimed at a **2 GB / 1–2 vCPU / ~20 GB** VPS for the hosted voice path (pruned server image, memory/CPU caps). Whisper/Piper/Ollama need more RAM.
+Requires **Docker + Git** on the server. Full step-by-step: [DEPLOY.md](./DEPLOY.md).
 
 ```bash
+git clone https://github.com/<your-org>/codecall.git && cd codecall
 cp .env.example .env
-# Set ADMIN_TOKEN (required to save settings in production)
-# Fill GROQ / Deepgram / Cartesia (or BYOK / local alternatives)
+# Edit .env — set ADMIN_TOKEN, GROQ_API_KEY, DEEPGRAM_API_KEY, CARTESIA_API_KEY
 docker compose up -d --build
+# Open http://<vps-ip>:8080
 ```
 
-UI + API: http://\<host\>:8080 (override with `CODECALL_HTTP_PORT`).
-
-Full notes: [DEPLOY.md](./DEPLOY.md). Product/system source of truth: [spec.md](./spec.md).
+**Minimum VPS:** 2 GB RAM · 1–2 vCPU · 20 GB SSD (Ubuntu 22.04).
 
 ## Scripts
 
@@ -45,3 +44,5 @@ packages/shared/   Zod schemas + shared types
 services/whisper/  cold STT sidecar (compose profile local)
 services/piper/    cold TTS sidecar (compose profile local)
 ```
+
+Product/system source of truth: [spec.md](./spec.md).

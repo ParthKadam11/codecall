@@ -1,5 +1,8 @@
+name: codecall
+
 services:
   server:
+    image: codecall-server:latest
     build:
       context: .
       target: server
@@ -36,6 +39,7 @@ services:
       start_period: 20s
 
   caddy:
+    image: codecall-caddy:latest
     build:
       context: .
       target: web

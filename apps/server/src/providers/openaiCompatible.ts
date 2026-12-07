@@ -168,15 +168,26 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
       }>;
     };
 
-    const msg = json.choices?.[0]?.message;
+    const msg = json.choices?.[0]?.message as
+      | {
+          content?: string | null;
+          reasoning?: string | null;
+          tool_calls?: Array<{
+            id: string;
+            function?: { name?: string; arguments?: string };
+          }>;
+        }
+      | undefined;
     const toolCalls: LlmToolCall[] = (msg?.tool_calls ?? []).map((c) => ({
       id: c.id,
       name: c.function?.name ?? "unknown",
       arguments: parseArgs(c.function?.arguments),
     }));
 
+    // gpt-oss sometimes parks prose in `reasoning` while content is briefly empty.
+    const content = (msg?.content ?? "").trim() || "";
     return {
-      content: (msg?.content ?? "").trim(),
+      content,
       toolCalls,
     };
   }

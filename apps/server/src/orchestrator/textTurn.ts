@@ -470,16 +470,23 @@ export async function runTextTurn(opts: {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "LLM request failed";
+    const friendly =
+      /invalid_api_key|Invalid API Key|401/i.test(message)
+        ? "The LLM API key was rejected. Open Settings, paste a fresh Groq key, Save, then try again."
+        : /model_not_found|decommissioned|does not exist/i.test(message)
+          ? "That LLM model is unavailable. Switch Settings → Advanced to Auto (or openai/gpt-oss-20b) and Save."
+          : /429|rate limit/i.test(message)
+            ? "The LLM provider rate-limited us. Wait a few seconds and ask again."
+            : "I hit a model error. Check Settings keys, or switch Advanced LLM to Auto.";
     opts.emit({
       type: "error",
       code: "llm_error",
-      message,
+      message: `${friendly} (${message.slice(0, 160)})`,
       recoverable: true,
     });
-    const reply = "I hit a model error. Check the server logs and API key.";
-    opts.emit({ type: "transcript", role: "assistant", text: reply, final: true });
+    opts.emit({ type: "transcript", role: "assistant", text: friendly, final: true });
     return {
-      reply,
+      reply: friendly,
       timing: {
         turnId,
         tLlmFirstMs,

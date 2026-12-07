@@ -18,8 +18,11 @@ export const CODE_TOOL_DEFINITIONS = [
             description:
               "Optional directory prefix such as src/ or apps/server/. Use empty string for the repo root.",
           },
+          limit: {
+            type: "integer",
+            description: "Optional max number of paths to return.",
+          },
         },
-        additionalProperties: false,
       },
     },
   },
@@ -37,9 +40,12 @@ export const CODE_TOOL_DEFINITIONS = [
             description:
               "Required search text, e.g. runTextTurn or ProviderPicker.",
           },
+          limit: {
+            type: "integer",
+            description: "Optional max number of hits to return.",
+          },
         },
         required: ["query"],
-        additionalProperties: false,
       },
     },
   },
@@ -66,7 +72,6 @@ export const CODE_TOOL_DEFINITIONS = [
           },
         },
         required: ["path"],
-        additionalProperties: false,
       },
     },
   },
@@ -85,7 +90,6 @@ export const CODE_TOOL_DEFINITIONS = [
           },
         },
         required: ["symbol"],
-        additionalProperties: false,
       },
     },
   },

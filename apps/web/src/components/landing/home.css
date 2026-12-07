@@ -3,7 +3,9 @@
 .home {
   display: flex;
   flex: 1 1 auto;
-  min-height: 0;
+  width: 100%;
+  /* Fill the viewport under the sticky header so justify-center has room. */
+  min-height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px));
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -14,14 +16,15 @@
 
 @media (min-width: 640px) {
   .home {
-    padding-block: 3.5rem;
-    padding-bottom: 3.5rem;
+    padding-block: 2.5rem 3rem;
   }
 }
 
-@media (max-height: 700px) {
+/* Only pin to the top on very short viewports (keyboard / landscape phones). */
+@media (max-height: 520px) {
   .home {
     justify-content: flex-start;
+    min-height: 0;
     padding-block: 1rem 1.25rem;
   }
 }
@@ -172,7 +175,7 @@
   }
 }
 
-@media (max-height: 700px) {
+@media (max-height: 520px) {
   .home-orb-wrap {
     width: min(9.5rem, 52vw);
   }
@@ -213,7 +216,7 @@
   }
 }
 
-@media (max-height: 700px) {
+@media (max-height: 520px) {
   .home-orb-frame {
     width: min(6.25rem, 42vw);
     height: min(6.25rem, 42vw);

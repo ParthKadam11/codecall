@@ -1,5 +1,6 @@
 import { SettingsUpdateSchema } from "@codecall/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { clientIp } from "../clientIp.js";
 import { env } from "../config.js";
 import { settingsWriteRateLimit } from "../rateLimit.js";
 import {
@@ -7,14 +8,6 @@ import {
   settingsWriteProtected,
   updateSettings,
 } from "../settings.js";
-
-function clientKey(req: FastifyRequest): string {
-  const xf = req.headers["x-forwarded-for"];
-  if (typeof xf === "string" && xf.trim()) {
-    return xf.split(",")[0]?.trim() || req.ip;
-  }
-  return req.ip;
-}
 
 function bearerAuthorized(req: FastifyRequest): boolean {
   const expected = env.adminToken;
@@ -42,7 +35,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
-    const rl = settingsWriteRateLimit(clientKey(req));
+    const rl = settingsWriteRateLimit(clientIp(req));
     if (!rl.ok) {
       reply.header("retry-after", String(rl.retryAfterSec));
       return reply.code(429).send({

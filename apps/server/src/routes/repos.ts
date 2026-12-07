@@ -1,5 +1,6 @@
 import { IndexRepoRequestSchema } from "@codecall/shared";
 import type { FastifyInstance } from "fastify";
+import { clientIp } from "../clientIp.js";
 import { indexRateLimit } from "../rateLimit.js";
 import { getLatestMeta } from "../repo/cache.js";
 import { indexPublicRepo } from "../repo/indexer.js";
@@ -23,8 +24,7 @@ function httpStatusForCode(code: string): number {
 
 export async function repoRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/repos", async (req, reply) => {
-    const ip = req.ip || "unknown";
-    const gate = indexRateLimit(ip);
+    const gate = indexRateLimit(clientIp(req));
     if (!gate.ok) {
       return reply
         .code(429)

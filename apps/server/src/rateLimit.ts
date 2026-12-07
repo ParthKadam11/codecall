@@ -29,20 +29,21 @@ export function createRateLimiter(opts: {
 
 export const indexRateLimit = createRateLimiter({
   windowMs: 60_000,
-  max: 8,
+  max: 30,
 });
 
 export const voiceStartRateLimit = createRateLimiter({
   windowMs: 60_000,
-  max: 20,
+  max: 40,
 });
 
 export const settingsWriteRateLimit = createRateLimiter({
   windowMs: 60_000,
-  max: 30,
+  max: 60,
 });
 
+/** BYOK re-push on connect/start is normal; keep this generous per real IP. */
 export const credentialsWriteRateLimit = createRateLimiter({
   windowMs: 60_000,
-  max: 40,
+  max: 120,
 });

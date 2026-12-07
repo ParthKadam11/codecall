@@ -25,6 +25,7 @@ import type {
   SttProvider,
   TtsProvider,
 } from "../providers/types.js";
+import { clientIp as requestClientIp } from "../clientIp.js";
 import {
   credentialsWriteRateLimit,
   voiceStartRateLimit,
@@ -67,7 +68,7 @@ function emitCredentials(socket: WebSocket, vault: SessionVault): void {
 
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   app.get("/ws/session", { websocket: true }, (socket, req) => {
-    const clientIp = req.ip || "unknown";
+    const clientIp = requestClientIp(req);
     let voiceHeld = false;
     let turnAbort: AbortController | null = null;
     let activeRepoId: string | null = null;
@@ -236,15 +237,33 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
 
       switch (event.type) {
         case "set_credentials": {
-          const rl = credentialsWriteRateLimit(clientIp);
-          if (!rl.ok) {
-            send(socket, {
-              type: "error",
-              code: "rate_limited",
-              message: `Too many credential updates. Retry in ${rl.retryAfterSec}s.`,
-              recoverable: true,
-            });
-            break;
+          // Idempotent reconnect/start pushes shouldn't burn the bucket.
+          const incomingSecrets = event.secrets ?? {};
+          const incomingValues = event.values ?? {};
+          const noopRefresh =
+            !event.clear &&
+            Object.entries(incomingSecrets).every(
+              ([k, v]) =>
+                vault.secrets[k as keyof typeof vault.secrets] === v,
+            ) &&
+            Object.entries(incomingValues).every(
+              ([k, v]) =>
+                vault.values[k as keyof typeof vault.values] === v,
+            ) &&
+            (Object.keys(incomingSecrets).length > 0 ||
+              Object.keys(incomingValues).length > 0);
+
+          if (!noopRefresh) {
+            const rl = credentialsWriteRateLimit(clientIp);
+            if (!rl.ok) {
+              send(socket, {
+                type: "error",
+                code: "rate_limited",
+                message: `Too many credential updates. Retry in ${rl.retryAfterSec}s.`,
+                recoverable: true,
+              });
+              break;
+            }
           }
           if (voiceHeld && event.values?.sttProvider) {
             send(socket, {

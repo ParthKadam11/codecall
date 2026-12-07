@@ -229,6 +229,7 @@ export function SessionPage() {
   const providersAppliedRef = useRef(false);
   const credentialsPushedRef = useRef(false);
   const credentialsAckRef = useRef(false);
+  const lastCredPayloadRef = useRef<string>("");
   const providerOptsRef = useRef<ProviderOption[]>([]);
   const providerSelRef = useRef<ProviderSel | null>(null);
   const browserLiteRef = useRef(false);
@@ -418,14 +419,31 @@ export function SessionPage() {
     pendingUserRef.current = null;
   };
 
-  const pushSessionCredentials = (client?: SessionClient | null) => {
+  const pushSessionCredentials = (
+    client?: SessionClient | null,
+    opts?: { force?: boolean },
+  ) => {
     const target = client ?? sessionRef.current;
     if (!target) return;
     const payload = toSetCredentialsEvent();
     if (!payload.secrets && !payload.values && !payload.clear) return;
+    const fp = JSON.stringify({
+      secrets: payload.secrets ?? {},
+      values: payload.values ?? {},
+      clear: payload.clear ?? false,
+    });
+    // Skip duplicate pushes on the same open socket (connect + Start spam).
+    if (
+      !opts?.force &&
+      credentialsPushedRef.current &&
+      lastCredPayloadRef.current === fp
+    ) {
+      return;
+    }
     try {
       target.send(payload);
       credentialsPushedRef.current = true;
+      lastCredPayloadRef.current = fp;
     } catch {
       /* socket not open yet */
     }
@@ -474,6 +492,7 @@ export function SessionPage() {
     sessionRef.current?.close();
     credentialsPushedRef.current = false;
     credentialsAckRef.current = false;
+    lastCredPayloadRef.current = "";
     providersAppliedRef.current = false;
     const player = playerRef.current ?? new PcmPlayer();
     playerRef.current = player;
@@ -501,7 +520,8 @@ export function SessionPage() {
             code === "tts_fallback" ||
             code === "voice_unavailable" ||
             code === "llm_budget" ||
-            code === "llm_credentials"
+            code === "llm_credentials" ||
+            code === "rate_limited"
           ) {
             setDegradeHint(event.message);
           }
@@ -643,7 +663,7 @@ export function SessionPage() {
       // Allow provider restore again after Settings save refreshes availability.
       providersAppliedRef.current = false;
       credentialsAckRef.current = false;
-      pushSessionCredentials();
+      pushSessionCredentials(undefined, { force: true });
       if (credentialsPushedRef.current) {
         /* ack arrives via onCredentials */
       } else {

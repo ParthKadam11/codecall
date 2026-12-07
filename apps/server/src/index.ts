@@ -12,6 +12,9 @@ import { loadSettingsOverlay } from "./settings.js";
 async function main() {
   const app = Fastify({
     logger: { level: env.logLevel },
+    // Caddy sets X-Forwarded-For / X-Real-IP — honor them so rate limits
+    // are per visitor, not one shared Docker proxy IP.
+    trustProxy: true,
   });
 
   await loadSettingsOverlay();

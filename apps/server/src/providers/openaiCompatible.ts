@@ -92,44 +92,34 @@ function parseArgs(raw: string | undefined): Record<string, unknown> {
   }
 }
 
+const FINAL_SYSTEM =
+  "You are CodeCall. Reply in 1-2 short spoken sentences. Never call tools. Never use markdown.";
+
 /**
  * Collapse tool-call history into plain text so a no-tools final answer
  * does not trip Groq gpt-oss ("Tool choice is none, but model called a tool").
+ * Replaces the tool-using system prompt — keeping it makes gpt-oss tool-call anyway.
  */
 function flattenForFinalAnswer(messages: LlmMessage[]): LlmMessage[] {
-  const out: LlmMessage[] = [];
   const toolBits: string[] = [];
+  let firstUser = "";
   for (const m of messages) {
-    if (m.role === "system" || (m.role === "user" && !toolBits.length)) {
-      out.push(m);
-      continue;
-    }
-    if (m.role === "assistant" && m.toolCalls?.length) {
-      continue;
+    if (m.role === "user" && !firstUser && !m.content.startsWith("Tool results:")) {
+      firstUser = m.content;
     }
     if (m.role === "tool") {
-      toolBits.push(`${m.name ?? "tool"}: ${m.content.slice(0, 2000)}`);
-      continue;
-    }
-    if (m.role === "assistant" || m.role === "user") {
-      out.push(m);
+      toolBits.push(`${m.name ?? "tool"}: ${m.content.slice(0, 1800)}`);
     }
   }
-  if (toolBits.length) {
-    out.push({
-      role: "user",
-      content:
-        "Tool results:\n" +
-        toolBits.join("\n") +
-        "\n\nAnswer now in 1-2 short sentences. Do not call tools.",
-    });
-  } else {
-    out.push({
-      role: "user",
-      content: "Answer now in 1-2 short sentences. Do not call tools.",
-    });
-  }
-  return out;
+  const userParts = [
+    firstUser ? `Question: ${firstUser}` : "",
+    toolBits.length ? `Tool results:\n${toolBits.join("\n")}` : "",
+    "Answer now in 1-2 short sentences. Do not call tools.",
+  ].filter(Boolean);
+  return [
+    { role: "system", content: FINAL_SYSTEM },
+    { role: "user", content: userParts.join("\n\n") },
+  ];
 }
 
 /**
@@ -195,53 +185,20 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
 
     if (!res.ok) {
       const errBody = await res.text().catch(() => "");
-      // One retry with a harder flatten if Groq still tries to tool-call.
+      // Last resort: if gpt-oss still tries to tool-call with no tools wired,
+      // return a short grounded blurb from the tool payloads instead of failing the turn.
       if (
         !useTools &&
         /Tool choice is none.*called a tool|tool_use_failed/i.test(errBody)
       ) {
-        const retryBody = {
-          ...body,
-          messages: toApiMessages([
-            {
-              role: "system",
-              content:
-                "You are CodeCall. Reply in 1-2 short spoken sentences. Never call tools.",
-            },
-            {
-              role: "user",
-              content:
-                flattenForFinalAnswer(messages)
-                  .filter((m) => m.role === "user")
-                  .map((m) => m.content)
-                  .join("\n\n") || "Answer briefly without tools.",
-            },
-          ]),
-        };
-        const retry = await fetch(`${this.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: this.headers(),
-          body: JSON.stringify(retryBody),
-          signal,
-        });
-        if (retry.ok) {
-          const json = (await retry.json()) as {
-            choices?: Array<{
-              message?: {
-                content?: string | null;
-                tool_calls?: Array<{
-                  id: string;
-                  function?: { name?: string; arguments?: string };
-                }>;
-              };
-            }>;
-          };
-          const msg = json.choices?.[0]?.message;
-          return {
-            content: (msg?.content ?? "").trim(),
-            toolCalls: [],
-          };
-        }
+        const bits = messages
+          .filter((m) => m.role === "tool")
+          .map((m) => m.content.slice(0, 280));
+        const fallback =
+          bits.length > 0
+            ? `From the repo lookup: ${bits[0]!.replace(/\s+/g, " ").slice(0, 220)}`
+            : "I found repo context but the model refused to answer without tools. Try asking again.";
+        return { content: fallback, toolCalls: [] };
       }
       throw new Error(
         `${this.name} error ${res.status}: ${errBody.slice(0, 240)}`,

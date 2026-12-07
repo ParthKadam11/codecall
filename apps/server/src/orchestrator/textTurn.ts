@@ -64,7 +64,8 @@ export type TextTurnResult = {
   };
 };
 
-const MAX_TOOL_ROUNDS = 3;
+/** Keep tool loops short — gpt-oss often 400s on long no-tools finales. */
+const MAX_TOOL_ROUNDS = 2;
 
 export type SpeakOpts = {
   tts: TtsProvider;
@@ -435,9 +436,12 @@ export async function runTextTurn(opts: {
 
       tToolMs = (tToolMs ?? 0) + (Date.now() - toolStarted);
       opts.emit({ type: "state", state: "thinking" });
+      // Finalize after the first successful tool round. Extra rounds make
+      // Groq gpt-oss more likely to 400 on the no-tools closing call.
+      break;
     }
 
-    // Tool loop exhausted — stream final spoken answer when voice, else chat
+    // Tool loop done — stream final spoken answer when voice, else chat
     if (opts.speak) {
       return await streamSpokenAnswer({
         llm: opts.llm,

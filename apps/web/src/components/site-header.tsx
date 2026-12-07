@@ -65,7 +65,7 @@ export function SiteHeader() {
                   to="/signup"
                   className={({ isActive }) =>
                     cn(
-                      "inline-flex h-11 items-center rounded-md border px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:h-8 sm:px-3",
+                      "inline-flex h-8 items-center rounded-md border px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25",
                       isActive || isSignup
                         ? "border-ink bg-ink text-fog"
                         : "border-ink text-ink hover:bg-ink hover:text-fog",
@@ -78,7 +78,7 @@ export function SiteHeader() {
                 // Signed in: Open session everywhere except /session itself
                 <NavLink
                   to="/session"
-                  className="inline-flex h-11 items-center rounded-md border border-ink px-3 text-ink transition-colors hover:bg-ink hover:text-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:h-8 sm:px-3"
+                  className="inline-flex h-8 items-center rounded-md border border-ink px-3 text-[13px] text-ink transition-colors hover:bg-ink hover:text-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
                 >
                   <span className="sm:hidden">Open</span>
                   <span className="hidden sm:inline">Open session</span>

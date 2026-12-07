@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import { useAuth } from "../hooks/useAuth";
 import { contentEnter } from "../lib/motion";
 
 const rows = [
@@ -24,6 +25,7 @@ const rows = [
 
 export function HowPage() {
   const reduce = useReducedMotion();
+  const { ready, signedIn } = useAuth();
 
   return (
     <main className="shell page-y safe-pb max-w-2xl">
@@ -61,9 +63,15 @@ export function HowPage() {
         </ol>
 
         <div className="mt-8">
-          <Button variant="solid" asChild>
-            <Link to="/signup">Sign up</Link>
-          </Button>
+          {ready ? (
+            <Button variant="solid" asChild>
+              {signedIn ? (
+                <Link to="/session">Go to session</Link>
+              ) : (
+                <Link to="/signup">Sign up</Link>
+              )}
+            </Button>
+          ) : null}
         </div>
       </motion.div>
     </main>

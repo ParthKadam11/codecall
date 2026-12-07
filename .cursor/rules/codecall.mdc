@@ -23,5 +23,6 @@ Follow root `spec.md` and `cursor.rules`. Do not git commit unless the user asks
 - Small commit-sized changes; TypeScript strict; match existing patterns
 - No unsolicited README churn; no secrets in the client
 - Prefer direct commits to `master` with a short one-line message; do not open PRs unless asked
+- Whenever the user asks to commit and push, also redeploy production (tarball → SCP → `docker compose up -d --build` on the VPS) unless they explicitly say not to
 - Never add AI/co-author trailers (`Co-authored-by`) on commits
 

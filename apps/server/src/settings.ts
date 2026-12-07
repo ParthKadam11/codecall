@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { SettingsUpdate, SettingsView } from "@codecall/shared";
@@ -118,16 +119,48 @@ async function readStored(): Promise<StoredSettings> {
   }
 }
 
+/** Never write plaintext API keys — hashes only (anti-theft). */
+function scrubSecretsForDisk(stored: StoredSettings): {
+  stored: StoredSettings;
+  migratedPlaintext: Record<string, string>;
+} {
+  const next: StoredSettings = { ...stored };
+  const migratedPlaintext: Record<string, string> = {};
+  for (const key of SECRET_KEYS) {
+    const raw = next[key];
+    if (typeof raw === "string" && raw.length > 0) {
+      migratedPlaintext[key] = raw;
+      next[`${key}Sha256`] = createHash("sha256").update(raw).digest("hex");
+    }
+    delete next[key];
+  }
+  return { stored: next, migratedPlaintext };
+}
+
 async function writeStored(stored: StoredSettings): Promise<void> {
   const dir = resolve(process.cwd(), env.dataDir);
   await mkdir(dir, { recursive: true });
-  await writeFile(settingsPath(), JSON.stringify(stored, null, 2), "utf8");
+  const { stored: safe } = scrubSecretsForDisk(stored);
+  await writeFile(settingsPath(), JSON.stringify(safe, null, 2), "utf8");
 }
 
 /** Load overlay from DATA_DIR/settings.json onto live `env` (after dotenv). */
 export async function loadSettingsOverlay(): Promise<void> {
   const stored = await readStored();
-  if (Object.keys(stored).length) applyToEnv(stored);
+  if (!Object.keys(stored).length) return;
+  const { stored: safe, migratedPlaintext } = scrubSecretsForDisk(stored);
+  // One-shot: apply any legacy plaintext secrets into process memory, then
+  // rewrite disk without them so keys are not left stealable on the host.
+  for (const [key, plain] of Object.entries(migratedPlaintext)) {
+    const envKey = ENV_KEY_MAP[key];
+    if (envKey) {
+      (env as Record<string, string | number>)[envKey] = plain;
+    }
+  }
+  applyToEnv(safe);
+  if (Object.keys(migratedPlaintext).length) {
+    await writeStored(safe);
+  }
 }
 
 export function settingsWriteProtected(): boolean {
@@ -189,14 +222,19 @@ export async function updateSettings(
     if (!(key in ENV_KEY_MAP)) continue;
 
     if (SECRET_KEYS.has(key)) {
+      const envKey = ENV_KEY_MAP[key]!;
+      const processName = PROCESS_ENV_NAME[key];
+      const hashKey = `${key}Sha256`;
+      // Never persist plaintext API keys on disk (anti-theft). Operator
+      // secrets belong in process env; visitor BYOK uses session vault only.
+      delete stored[key];
       if (value === "") {
-        delete stored[key];
-        const envKey = ENV_KEY_MAP[key]!;
-        const processName = PROCESS_ENV_NAME[key];
+        delete stored[hashKey];
         (env as Record<string, string | number>)[envKey] =
           (processName ? process.env[processName] : "") ?? "";
       } else if (typeof value === "string") {
-        stored[key] = value;
+        stored[hashKey] = createHash("sha256").update(value).digest("hex");
+        (env as Record<string, string | number>)[envKey] = value;
       }
       continue;
     }

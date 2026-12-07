@@ -481,32 +481,7 @@ export function resolveLlm(preferredId?: string): LlmProvider {
   return makeGroq() ?? new StubLlmProvider();
 }
 
-export function resolveStt(preferredId?: string): SttProvider {
-  const raw = preferredId || pe().sttProvider || "auto";
-  const id = normalizeId(raw);
-
-  if (id === "deepgram") {
-    return makeDeepgram() ?? new StubSttProvider();
-  }
-  if (id === "openai" || id === "openai-stt") {
-    return makeOpenAiStt() ?? new StubSttProvider();
-  }
-  if (id === "assemblyai" || id === "assembly-ai") {
-    return makeAssemblyAi() ?? new StubSttProvider();
-  }
-  if (id === "sarvam") {
-    return makeSarvamStt() ?? new StubSttProvider();
-  }
-  if (id === "whisper-http" || id === "whisper") {
-    return makeWhisper() ?? new StubSttProvider();
-  }
-  if (id === "browser-lite" || id === "browser") {
-    return new BrowserLiteSttProvider();
-  }
-  if (id === "stub-stt" || id === "stub") {
-    return new StubSttProvider();
-  }
-
+function autoStt(): SttProvider {
   return (
     makeDeepgram() ??
     makeOpenAiStt() ??
@@ -517,32 +492,7 @@ export function resolveStt(preferredId?: string): SttProvider {
   );
 }
 
-export function resolveTts(preferredId?: string): TtsProvider {
-  const raw = preferredId || pe().ttsProvider || "auto";
-  const id = normalizeId(raw);
-
-  if (id === "cartesia") {
-    return makeCartesia() ?? new StubTtsProvider();
-  }
-  if (id === "openai" || id === "openai-tts") {
-    return makeOpenAiTts() ?? new StubTtsProvider();
-  }
-  if (id === "elevenlabs" || id === "eleven-labs") {
-    return makeElevenLabs() ?? new StubTtsProvider();
-  }
-  if (id === "sarvam") {
-    return makeSarvamTts() ?? new StubTtsProvider();
-  }
-  if (id === "piper-http" || id === "piper") {
-    return makePiper() ?? new StubTtsProvider();
-  }
-  if (id === "browser-lite" || id === "browser") {
-    return new BrowserLiteTtsProvider();
-  }
-  if (id === "stub-tts" || id === "stub") {
-    return new StubTtsProvider();
-  }
-
+function autoTts(): TtsProvider {
   return (
     makeCartesia() ??
     makeOpenAiTts() ??
@@ -551,6 +501,64 @@ export function resolveTts(preferredId?: string): TtsProvider {
     makePiper() ??
     new StubTtsProvider()
   );
+}
+
+export function resolveStt(preferredId?: string): SttProvider {
+  const raw = preferredId || pe().sttProvider || "auto";
+  const id = normalizeId(raw);
+
+  if (id === "browser-lite" || id === "browser") {
+    return new BrowserLiteSttProvider();
+  }
+  if (id === "stub-stt" || id === "stub") {
+    return new StubSttProvider();
+  }
+  if (id === "deepgram") {
+    return makeDeepgram() ?? autoStt();
+  }
+  if (id === "openai" || id === "openai-stt") {
+    return makeOpenAiStt() ?? autoStt();
+  }
+  if (id === "assemblyai" || id === "assembly-ai") {
+    return makeAssemblyAi() ?? autoStt();
+  }
+  if (id === "sarvam") {
+    return makeSarvamStt() ?? autoStt();
+  }
+  if (id === "whisper-http" || id === "whisper") {
+    return makeWhisper() ?? autoStt();
+  }
+
+  return autoStt();
+}
+
+export function resolveTts(preferredId?: string): TtsProvider {
+  const raw = preferredId || pe().ttsProvider || "auto";
+  const id = normalizeId(raw);
+
+  if (id === "browser-lite" || id === "browser") {
+    return new BrowserLiteTtsProvider();
+  }
+  if (id === "stub-tts" || id === "stub") {
+    return new StubTtsProvider();
+  }
+  if (id === "cartesia") {
+    return makeCartesia() ?? autoTts();
+  }
+  if (id === "openai" || id === "openai-tts") {
+    return makeOpenAiTts() ?? autoTts();
+  }
+  if (id === "elevenlabs" || id === "eleven-labs") {
+    return makeElevenLabs() ?? autoTts();
+  }
+  if (id === "sarvam") {
+    return makeSarvamTts() ?? autoTts();
+  }
+  if (id === "piper-http" || id === "piper") {
+    return makePiper() ?? autoTts();
+  }
+
+  return autoTts();
 }
 
 function classifyPath(

@@ -228,6 +228,9 @@ export function SessionPage() {
   );
   const providersAppliedRef = useRef(false);
   const credentialsPushedRef = useRef(false);
+  const credentialsAckRef = useRef(false);
+  const providerOptsRef = useRef<ProviderOption[]>([]);
+  const providerSelRef = useRef<ProviderSel | null>(null);
   const browserLiteRef = useRef(false);
   const chatHydratedRef = useRef(false);
 
@@ -428,16 +431,62 @@ export function SessionPage() {
     }
   };
 
+  const tryApplyStoredProviders = (
+    client: SessionClient,
+    available: ProviderOption[],
+    current: { stt: string; tts: string; llm: string },
+  ) => {
+    // Wait until BYOK keys have been acknowledged so availability is accurate.
+    if (providersAppliedRef.current || !credentialsAckRef.current) return;
+    providersAppliedRef.current = true;
+    const stored = readStoredProviders();
+    if (!stored) return;
+    const canUse = (kind: "stt" | "tts" | "llm", id?: string) => {
+      if (!id || id.startsWith("stub")) return false;
+      return available.some(
+        (o) =>
+          o.kind === kind &&
+          o.available &&
+          o.id.toLowerCase().replace(/_/g, "-") ===
+            id.toLowerCase().replace(/_/g, "-"),
+      );
+    };
+    const patch = {
+      ...(canUse("stt", stored.stt) && stored.stt !== current.stt
+        ? { stt: stored.stt }
+        : {}),
+      ...(canUse("tts", stored.tts) && stored.tts !== current.tts
+        ? { tts: stored.tts }
+        : {}),
+      ...(canUse("llm", stored.llm) && stored.llm !== current.llm
+        ? { llm: stored.llm }
+        : {}),
+    };
+    if (Object.keys(patch).length === 0) return;
+    try {
+      client.send({ type: "set_providers", ...patch });
+    } catch {
+      /* socket race */
+    }
+  };
+
   const connectSession = () => {
     sessionRef.current?.close();
     credentialsPushedRef.current = false;
+    credentialsAckRef.current = false;
+    providersAppliedRef.current = false;
     const player = playerRef.current ?? new PcmPlayer();
     playerRef.current = player;
     const client = new SessionClient({
       onStatus: (status) => {
         setWsStatus(status);
         if (status === "open") {
+          // Push browser-local keys into the session vault before voice/providers.
           pushSessionCredentials(client);
+          // Empty draft: nothing to push — still allow provider restore.
+          if (!credentialsPushedRef.current) {
+            credentialsAckRef.current = true;
+          }
         }
       },
       onEvent: (event) => {
@@ -502,56 +551,50 @@ export function SessionPage() {
             ];
           },
           onCredentials(ev) {
-            setKeysReady(ev.ready.llm);
+            const ready = ev.ready.llm || hasLlmCredentialsReady();
+            setKeysReady(ready);
+            // Don't ack the empty pre-BYOK snapshot — wait until the vault
+            // reflects session keys or operator env already has providers.
+            if (
+              credentialsPushedRef.current &&
+              (ev.sessionScoped || ev.ready.llm || ev.ready.voice)
+            ) {
+              credentialsAckRef.current = true;
+            }
+            if (ev.ready.voice) {
+              setDegradeHint((h) =>
+                h && /No (TTS|STT) configured/i.test(h) ? null : h,
+              );
+            }
+            if (
+              credentialsAckRef.current &&
+              providerOptsRef.current.length &&
+              providerSelRef.current
+            ) {
+              tryApplyStoredProviders(
+                client,
+                providerOptsRef.current,
+                providerSelRef.current,
+              );
+            }
           },
           onProviders(ev) {
-            setProviderOpts(ev.available);
-            setProviderSel({
+            const nextSel = {
               stt: ev.stt,
               tts: ev.tts,
               llm: ev.llm,
               path: ev.path,
-            });
-            // Re-apply last local choice once after connect (keys stay server-side).
-            // Never restore stubs or providers the server marks unavailable.
-            if (!providersAppliedRef.current) {
-              providersAppliedRef.current = true;
-              const stored = readStoredProviders();
-              if (!stored) return;
-              const canUse = (kind: "stt" | "tts" | "llm", id?: string) => {
-                if (!id || id.startsWith("stub")) return false;
-                return ev.available.some(
-                  (o) =>
-                    o.kind === kind &&
-                    o.available &&
-                    o.id.toLowerCase().replace(/_/g, "-") ===
-                      id.toLowerCase().replace(/_/g, "-"),
-                );
-              };
-              const patch = {
-                ...(canUse("stt", stored.stt) && stored.stt !== ev.stt
-                  ? { stt: stored.stt }
-                  : {}),
-                ...(canUse("tts", stored.tts) && stored.tts !== ev.tts
-                  ? { tts: stored.tts }
-                  : {}),
-                ...(canUse("llm", stored.llm) && stored.llm !== ev.llm
-                  ? { llm: stored.llm }
-                  : {}),
-              };
-              if (Object.keys(patch).length === 0) return;
-              try {
-                client.send({ type: "set_providers", ...patch });
-              } catch {
-                /* socket race */
-              }
-            }
+            };
+            setProviderOpts(ev.available);
+            setProviderSel(nextSel);
+            providerOptsRef.current = ev.available;
+            providerSelRef.current = nextSel;
+            tryApplyStoredProviders(client, ev.available, nextSel);
           },
         });
       },
     });
     sessionRef.current = client;
-    providersAppliedRef.current = false;
     client.connect();
   };
 
@@ -596,7 +639,16 @@ export function SessionPage() {
   useEffect(() => {
     return subscribeSessionCredentials(() => {
       setKeysReady(hasLlmCredentialsReady());
+      setDegradeHint(null);
+      // Allow provider restore again after Settings save refreshes availability.
+      providersAppliedRef.current = false;
+      credentialsAckRef.current = false;
       pushSessionCredentials();
+      if (credentialsPushedRef.current) {
+        /* ack arrives via onCredentials */
+      } else {
+        credentialsAckRef.current = true;
+      }
     });
   }, []);
 
@@ -790,6 +842,7 @@ export function SessionPage() {
       return;
     }
     setError(null);
+    setDegradeHint(null);
     setVoiceStarting(true);
     setCallState("listening");
     setPartial("");
@@ -797,6 +850,8 @@ export function SessionPage() {
       stopMic();
       stopLiteListen();
       stopPlayback();
+      // Re-push browser keys so voice never starts against an empty vault.
+      pushSessionCredentials();
       await playerRef.current?.unlock();
       const mic = await startMicPcm((pcm) => {
         sessionRef.current?.send({

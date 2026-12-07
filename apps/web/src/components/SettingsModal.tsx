@@ -157,8 +157,8 @@ function draftAsView(): SettingsView {
       llmProvider: draft.values.llmProvider || "groq",
       llmModel: draft.values.llmModel || defaultLlmModel("groq"),
       llmBaseUrl: draft.values.llmBaseUrl || "",
-      sttProvider: draft.values.sttProvider || "deepgram",
-      ttsProvider: draft.values.ttsProvider || "cartesia",
+      sttProvider: draft.values.sttProvider || "auto",
+      ttsProvider: draft.values.ttsProvider || "auto",
       cartesiaVoiceId: draft.values.cartesiaVoiceId || "",
       cartesiaModel: draft.values.cartesiaModel || "sonic-latest",
       openaiBaseUrl: draft.values.openaiBaseUrl || "",
@@ -210,6 +210,11 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     llmProvider === "openai" ||
     sttProvider === "openai" ||
     ttsProvider === "openai";
+  const showOpenAiKey =
+    needsOpenAiKey ||
+    llmProvider === "openrouter" ||
+    sttProvider === "auto" ||
+    ttsProvider === "auto";
   const needsOpenRouterKey = llmProvider === "openrouter";
   const needsLlmCompatKey =
     llmProvider === "openai_compatible" || llmProvider === "openrouter";
@@ -226,6 +231,11 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const needsElevenLabsKey = ttsProvider === "elevenlabs";
   const needsWhisperUrl = sttProvider === "whisper_http";
   const needsPiperUrl = ttsProvider === "piper_http";
+  // Auto mode: show optional hosted/BYOK key fields so demo keys stick.
+  const showDeepgramKey = needsDeepgramKey || sttProvider === "auto";
+  const showAssemblyAiKey = needsAssemblyAiKey || sttProvider === "auto";
+  const showCartesiaKey = needsCartesiaKey || ttsProvider === "auto";
+  const showElevenLabsKey = needsElevenLabsKey || ttsProvider === "auto";
   const showBrowserLiteHint =
     sttProvider === "browser_lite" || ttsProvider === "browser_lite";
   const showCartesiaDetails =
@@ -233,9 +243,11 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const showOpenAiVoiceDetails =
     sttProvider === "openai" ||
     ttsProvider === "openai" ||
-    llmProvider === "openai";
-  const showElevenLabsDetails = needsElevenLabsKey || ttsProvider === "auto";
-  const showSarvamDetails = needsSarvamKey;
+    llmProvider === "openai" ||
+    sttProvider === "auto" ||
+    ttsProvider === "auto";
+  const showElevenLabsDetails = showElevenLabsKey;
+  const showSarvamDetails = needsSarvamKey || sttProvider === "auto" || ttsProvider === "auto";
   const showLocalUrls =
     needsWhisperUrl ||
     needsPiperUrl ||
@@ -262,8 +274,8 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       llmProvider: provider,
       llmModel: model,
       llmBaseUrl: v.values.llmBaseUrl,
-      sttProvider: v.values.sttProvider || "deepgram",
-      ttsProvider: v.values.ttsProvider || "cartesia",
+      sttProvider: v.values.sttProvider || "auto",
+      ttsProvider: v.values.ttsProvider || "auto",
       cartesiaVoiceId: v.values.cartesiaVoiceId,
       cartesiaModel: v.values.cartesiaModel,
       openaiBaseUrl: v.values.openaiBaseUrl,
@@ -421,7 +433,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       setView(draftAsView());
       setSecrets({});
       setOk(
-        "Saved for this browser tab. Open a session and keys stay on the server for that connection only.",
+        "Saved in this browser. Keys stay on your device and are sent only for the live session connection.",
       );
       onSaved?.();
     } catch (err) {
@@ -699,7 +711,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           true,
                         )
                       : null}
-                    {needsOpenAiKey || needsOpenRouterKey || needsLlmCompatKey
+                    {showOpenAiKey || needsLlmCompatKey
                       ? secretField(
                           "openaiApiKey",
                           "OpenAI API key",
@@ -734,44 +746,44 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                           secretNeeded(view, secrets, "llmApiKey"),
                         )
                       : null}
-                    {needsDeepgramKey
+                    {showDeepgramKey
                       ? secretField(
                           "deepgramApiKey",
                           "Deepgram API key",
                           "Hosted STT",
-                          true,
+                          needsDeepgramKey,
                         )
                       : null}
-                    {needsAssemblyAiKey
+                    {showAssemblyAiKey
                       ? secretField(
                           "assemblyAiApiKey",
                           "AssemblyAI API key",
                           "AssemblyAI",
-                          true,
+                          needsAssemblyAiKey,
                         )
                       : null}
-                    {needsCartesiaKey
+                    {showCartesiaKey
                       ? secretField(
                           "cartesiaApiKey",
                           "Cartesia API key",
                           "Hosted TTS",
-                          true,
+                          needsCartesiaKey,
                         )
                       : null}
-                    {needsElevenLabsKey
+                    {showElevenLabsKey
                       ? secretField(
                           "elevenLabsApiKey",
                           "ElevenLabs API key",
                           "xi-…",
-                          true,
+                          needsElevenLabsKey,
                         )
                       : null}
-                    {needsSarvamKey
+                    {needsSarvamKey || sttProvider === "auto" || ttsProvider === "auto"
                       ? secretField(
                           "sarvamApiKey",
                           "Sarvam API key",
                           "India BYOK",
-                          true,
+                          needsSarvamKey,
                         )
                       : null}
                     {secretField(

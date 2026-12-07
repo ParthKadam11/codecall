@@ -66,7 +66,7 @@ export function HowPage() {
 
         <motion.div className="mt-8" variants={staggerItem}>
           <Button variant="solid" asChild>
-            <Link to="/session">Open session</Link>
+            <Link to="/signup">Sign up</Link>
           </Button>
         </motion.div>
       </motion.div>

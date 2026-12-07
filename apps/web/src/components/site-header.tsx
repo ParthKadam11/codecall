@@ -1,8 +1,9 @@
-import { Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import { logout } from "../lib/auth";
 import { cn } from "../lib/cn";
-import { AuthButton } from "./AuthButton";
 import { BrandMark } from "./BrandMark";
 import { SettingsModal } from "./SettingsModal";
 import { ThemeToggle } from "./ThemeToggle";
@@ -10,9 +11,11 @@ import { ThemeToggle } from "./ThemeToggle";
 export function SiteHeader() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { pathname } = useLocation();
+  const { signedIn, ready, user } = useAuth();
   const isHome = pathname === "/";
+  const isSignup = pathname === "/signup" || pathname === "/login";
   const isSession = pathname === "/session";
-  const showAppChrome = !isHome;
+  const showAppChrome = !isHome && !isSignup;
 
   return (
     <>
@@ -53,35 +56,87 @@ export function SiteHeader() {
                   How it works
                 </NavLink>
               ) : null}
-              <NavLink
-                to="/session"
-                className={({ isActive }) =>
-                  cn(
-                    "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
-                    isActive
-                      ? "border-ink bg-ink text-fog"
-                      : "border-ink text-ink hover:bg-ink hover:text-fog",
-                  )
-                }
-              >
-                <span className="sm:hidden">{isSession ? "Session" : "Open"}</span>
-                <span className="hidden sm:inline">Open session</span>
-              </NavLink>
+
+              {!ready ? (
+                <span className="inline-flex h-8 items-center px-2.5 text-mute">
+                  …
+                </span>
+              ) : signedIn ? (
+                <NavLink
+                  to="/session"
+                  className={({ isActive }) =>
+                    cn(
+                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
+                      isActive
+                        ? "border-ink bg-ink text-fog"
+                        : "border-ink text-ink hover:bg-ink hover:text-fog",
+                    )
+                  }
+                >
+                  <span className="sm:hidden">
+                    {isSession ? "Session" : "Open"}
+                  </span>
+                  <span className="hidden sm:inline">Open session</span>
+                </NavLink>
+              ) : (
+                <NavLink
+                  to="/signup"
+                  className={({ isActive }) =>
+                    cn(
+                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
+                      isActive || isSignup
+                        ? "border-ink bg-ink text-fog"
+                        : "border-ink text-ink hover:bg-ink hover:text-fog",
+                    )
+                  }
+                >
+                  Sign up
+                </NavLink>
+              )}
             </nav>
 
-            {showAppChrome ? (
+            {showAppChrome || (signedIn && !isHome) ? (
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                <AuthButton />
-                <ThemeToggle className="size-8" />
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
-                  aria-label="Open settings"
-                >
-                  <Settings className="size-3.5" strokeWidth={2} aria-hidden />
-                </button>
+                {signedIn && user ? (
+                  <>
+                    {user.picture ? (
+                      <img
+                        src={user.picture}
+                        alt=""
+                        className="size-7 rounded-full border border-rule object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                      aria-label="Sign out"
+                      onClick={() => void logout()}
+                    >
+                      <LogOut className="size-3.5" strokeWidth={2} aria-hidden />
+                    </button>
+                  </>
+                ) : null}
+                {showAppChrome ? (
+                  <>
+                    <ThemeToggle className="size-8" />
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(true)}
+                      className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                      aria-label="Open settings"
+                    >
+                      <Settings
+                        className="size-3.5"
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    </button>
+                  </>
+                ) : null}
               </div>
+            ) : isSignup ? (
+              <ThemeToggle className="size-8" />
             ) : null}
           </div>
         </div>

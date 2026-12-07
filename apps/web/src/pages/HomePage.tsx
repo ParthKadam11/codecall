@@ -86,28 +86,28 @@ export function HomePage() {
             </div>
           </div>
         </motion.div>
-      </section>
 
-      <motion.ul
-        className="home-flow"
-        aria-label="Product capabilities"
-        initial={reduce ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.12, duration: 0.45, ease: easeOutExpo }}
-      >
-        {FLOW.map((item, i) => {
-          const Icon = item.icon;
-          return (
-            <li key={item.label}>
-              {i > 0 ? <span aria-hidden className="home-flow-rule" /> : null}
-              <span className="home-flow-item">
-                <Icon className="size-3.5" strokeWidth={2} aria-hidden />
-                <span>{item.label}</span>
-              </span>
-            </li>
-          );
-        })}
-      </motion.ul>
+        <motion.ul
+          className="home-flow"
+          aria-label="Product capabilities"
+          initial={reduce ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.12, duration: 0.45, ease: easeOutExpo }}
+        >
+          {FLOW.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.label}>
+                {i > 0 ? <span aria-hidden className="home-flow-rule" /> : null}
+                <span className="home-flow-item">
+                  <Icon className="size-3.5" strokeWidth={2} aria-hidden />
+                  <span>{item.label}</span>
+                </span>
+              </li>
+            );
+          })}
+        </motion.ul>
+      </section>
     </main>
   );
 }

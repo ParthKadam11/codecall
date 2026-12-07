@@ -26,7 +26,7 @@ export function HowPage() {
   const reduce = useReducedMotion();
 
   return (
-    <main className="shell max-w-2xl py-14 sm:py-16">
+    <main className="shell max-w-2xl py-10 sm:py-16">
       <motion.div
         variants={staggerContainer}
         initial={reduce ? false : "initial"}

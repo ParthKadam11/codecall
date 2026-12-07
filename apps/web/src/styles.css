@@ -69,8 +69,13 @@
     @apply m-0 min-h-full;
   }
 
+  html {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-fog font-sans text-ink antialiased;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }

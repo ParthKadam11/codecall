@@ -216,12 +216,33 @@ export function SessionPage() {
   const [keysReady, setKeysReady] = useState(hasLlmCredentialsReady);
   const [chats, setChats] = useState<StoredChat[]>([]);
   const [activeChatId, setActiveChatIdState] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [providersOpen, setProvidersOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+  const [providersOpen, setProvidersOpen] = useState(() =>
+    typeof window !== "undefined"
+      ? !window.matchMedia("(max-width: 767px)").matches
+      : true,
+  );
   const providersAppliedRef = useRef(false);
   const credentialsPushedRef = useRef(false);
   const browserLiteRef = useRef(false);
   const chatHydratedRef = useRef(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const apply = () => {
+      if (mq.matches) {
+        setSidebarCollapsed(true);
+        setProvidersOpen(false);
+      }
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
 
   const sessionRef = useRef<SessionClient | null>(null);
   const micRef = useRef<MicHandle | null>(null);
@@ -941,7 +962,7 @@ export function SessionPage() {
   }
 
   const composer = (
-    <div className="flex w-full max-w-xl items-center gap-2">
+    <div className="flex w-full max-w-xl min-w-0 items-center gap-2">
       <Input
         type="text"
         value={textInput}
@@ -953,11 +974,11 @@ export function SessionPage() {
         aria-label="Text message"
         autoComplete="off"
         spellCheck={false}
-        className="h-10 min-h-0 flex-1 rounded-md px-3.5 text-[13px]"
+        className="h-10 min-h-0 min-w-0 flex-1 rounded-md px-3 text-[13px] sm:px-3.5"
       />
       <Button
         variant="solid"
-        className="h-10 shrink-0 rounded-md px-4 text-[13px]"
+        className="h-10 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
         disabled={wsStatus !== "open" && !inCoyote(sendCoyoteRef)}
         onClick={sendText}
       >
@@ -969,32 +990,32 @@ export function SessionPage() {
   const empty = transcript.length === 0 && !partial;
 
   return (
-    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-4 sm:h-[calc(100dvh-3.5rem)] sm:py-5">
+    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-3 sm:h-[calc(100dvh-3.5rem)] sm:py-5">
       <ImpactFlash active={flash} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden sm:gap-3">
         <motion.section
           initial={reduce ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={springSoft}
-          className="flex shrink-0 flex-col gap-2"
+          className="flex shrink-0 flex-col gap-1.5 sm:gap-2"
           aria-labelledby="repo-section-title"
         >
           <div className="flex items-end justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h2
                 id="repo-section-title"
-                className="type-title text-[15px] text-ink"
+                className="type-title text-[14px] text-ink sm:text-[15px]"
               >
                 Repository
               </h2>
-              <p className="mt-0.5 text-[12px] font-medium text-mute">
+              <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
                 Public GitHub URL to index for this chat
               </p>
             </div>
             <span
               className={cn(
-                "chip",
+                "chip shrink-0",
                 wsStatus === "open"
                   ? "bg-live/15 text-live"
                   : "text-mute",
@@ -1003,7 +1024,7 @@ export function SessionPage() {
               {wsStatus === "open" ? "Online" : wsStatus}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Input
               type="url"
               value={url}
@@ -1016,12 +1037,12 @@ export function SessionPage() {
               autoComplete="off"
               spellCheck={false}
               disabled={Boolean(repo) || busy}
-              className="h-9 min-h-0 flex-1 rounded-md px-3.5 text-[13px] disabled:opacity-70"
+              className="h-9 min-h-0 min-w-0 flex-1 rounded-md px-3 text-[13px] disabled:opacity-70 sm:px-3.5"
             />
             {repo ? (
               <Button
                 variant="quiet"
-                className="h-9 shrink-0 rounded-md px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
                 disabled={busy || liveActive}
                 onClick={onUnlink}
               >
@@ -1030,7 +1051,7 @@ export function SessionPage() {
             ) : (
               <Button
                 variant="solid"
-                className="h-9 shrink-0 rounded-md px-4 text-[13px]"
+                className="h-9 shrink-0 rounded-md px-3 text-[13px] sm:px-4"
                 disabled={busy || !url.trim()}
                 onClick={() => void onIndex()}
               >
@@ -1047,7 +1068,7 @@ export function SessionPage() {
             {wsStatus !== "open" ? (
               <Button
                 variant="ghost"
-                className="h-9 px-3 text-[13px]"
+                className="h-9 shrink-0 px-2.5 text-[13px] sm:px-3"
                 onClick={reconnect}
                 aria-label="Reconnect"
               >
@@ -1117,7 +1138,7 @@ export function SessionPage() {
                 >
                   Providers
                 </h2>
-                <p className="mt-0.5 text-[12px] font-medium text-mute">
+                <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
                   Choose listen, speak, and model. Keys come from Settings.
                 </p>
               </div>
@@ -1156,24 +1177,25 @@ export function SessionPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...springSoft, delay: 0.04 }}
         >
-          <div className="flex shrink-0 items-center gap-3 border-b border-rule px-3.5 py-2.5 sm:px-4">
+          <div className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-3 sm:h-[3.25rem] sm:gap-3 sm:px-4">
             <ThinkingOrb
               state={orbState(callState, voiceStarting, wsStatus)}
               size={32}
               theme={orbTheme}
               speed={liveActive || voiceStarting ? 1.1 : 0.95}
               aria-label={status}
+              className="shrink-0"
             />
             <div className="min-w-0 flex-1">
               <h2
                 id="conversation-section-title"
-                className="type-title truncate text-[15px] text-ink"
+                className="type-title truncate text-[14px] text-ink sm:text-[15px]"
               >
                 Conversation
               </h2>
               <p
                 className={cn(
-                  "truncate text-[12px] font-medium text-mute transition-opacity",
+                  "truncate text-[11px] font-medium text-mute transition-opacity sm:text-[12px]",
                   toast ? "opacity-100" : "opacity-90",
                 )}
                 aria-live="polite"
@@ -1191,7 +1213,7 @@ export function SessionPage() {
                   disabled={(!canCall && !inCoyote(voiceCoyoteRef)) || busy}
                   onClick={() => void startVoice()}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 text-[12px] font-semibold tracking-[-0.01em] text-fog",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-fog sm:px-3",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
@@ -1207,7 +1229,7 @@ export function SessionPage() {
                   type="button"
                   onClick={pauseVoice}
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-fill px-3 text-[12px] font-semibold tracking-[-0.01em] text-ink",
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-fill px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-ink sm:px-3",
                     "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
                     "hover:bg-accent-soft",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
@@ -1221,20 +1243,25 @@ export function SessionPage() {
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 overflow-hidden">
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
             <ChatSidebar
               chats={chats}
               activeId={activeChatId}
               collapsed={sidebarCollapsed}
               onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
               onNew={onNewChat}
-              onSelect={onSelectChat}
+              onSelect={(id) => {
+                onSelectChat(id);
+                if (window.matchMedia("(max-width: 767px)").matches) {
+                  setSidebarCollapsed(true);
+                }
+              }}
               onDelete={onDeleteChat}
             />
 
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               {empty ? (
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-5 py-10">
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 py-8 sm:gap-6 sm:px-5 sm:py-10">
                   <div className="max-w-sm text-center">
                     <p className="text-[15px] font-semibold tracking-[-0.02em] text-ink">
                       Ask the repo
@@ -1251,7 +1278,7 @@ export function SessionPage() {
                 <>
                   <div
                     ref={chatScrollRef}
-                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2.5 sm:px-4 sm:py-3"
                   >
                     <AnimatePresence initial={false}>
                       {transcript.map((line) => {

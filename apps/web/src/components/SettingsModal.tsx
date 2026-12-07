@@ -646,7 +646,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6"
+      className="cc-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -656,7 +656,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-rule bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
+        className="cc-modal flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-rule bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">
@@ -667,7 +667,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               Settings
             </h2>
             <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
-              Paste keys — Auto picks the working stack. Advanced is optional.
+              Paste keys. Auto picks the working stack. Advanced is optional.
             </p>
           </div>
           <button
@@ -693,7 +693,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                       {getCachedUser()?.email}
                     </span>
                     . Keys save to your encrypted wallet and load on every
-                    session — no re-typing for voice.
+                    session. No re-typing for voice.
                   </p>
                 ) : (
                   <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
@@ -713,7 +713,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                     Demo keys
                   </h3>
                   <p className="text-[12px] font-medium text-mute">
-                    Auto mode picks whatever keys you paste — no model shopping
+                    Auto mode picks whatever keys you paste. No model shopping
                     required. Groq + Deepgram + Cartesia is the hosted demo
                     path.
                   </p>
@@ -722,7 +722,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                       ? secretField(
                           "groqApiKey",
                           "Groq API key",
-                          "gsk_… — text + tools",
+                          "gsk_… for text + tools",
                           llmProvider === "auto" || needsGroqKey,
                         )
                       : null}

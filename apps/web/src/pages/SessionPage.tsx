@@ -51,7 +51,7 @@ import {
 import { cn } from "../lib/cn";
 import { armCoyote, COYOTE_MS, inCoyote } from "../lib/feel";
 import { pcm16ToBase64, startMicPcm, type MicHandle } from "../lib/mic";
-import { springLayout, springSoft } from "../lib/motion";
+import { springLayout } from "../lib/motion";
 import { PcmPlayer } from "../lib/playback";
 import {
   SessionClient,
@@ -1170,13 +1170,10 @@ export function SessionPage() {
       <ImpactFlash active={flash} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
-        <motion.section
-          initial={reduce ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={springSoft}
-              className="flex shrink-0 flex-col gap-2"
-              aria-labelledby="repo-section-title"
-            >
+        <section
+          className="flex shrink-0 flex-col gap-2"
+          aria-labelledby="repo-section-title"
+        >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <h2
@@ -1290,13 +1287,10 @@ export function SessionPage() {
               </button>
             </p>
           ) : null}
-        </motion.section>
+        </section>
 
         {providerSel && providerOpts.length ? (
-          <motion.section
-            initial={reduce ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...springSoft, delay: 0.02 }}
+          <section
             className="flex shrink-0 flex-col gap-2"
             aria-labelledby="providers-section-title"
           >
@@ -1320,7 +1314,7 @@ export function SessionPage() {
               </div>
               <ChevronDown
                 className={cn(
-                  "size-4 shrink-0 text-mute transition-transform duration-200",
+                  "size-4 shrink-0 text-mute transition-transform duration-[200ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
                   providersOpen && "rotate-180",
                 )}
                 aria-hidden
@@ -1330,7 +1324,7 @@ export function SessionPage() {
               <div id="providers-section-body" className="flex flex-col gap-2">
                 {!keysReady ? (
                   <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
-                    Paste a Groq (or other LLM) key in Settings — Auto selects
+                    Paste a Groq (or other LLM) key in Settings. Auto selects
                     it. CodeCall does not host model spend.
                   </p>
                 ) : null}
@@ -1343,15 +1337,12 @@ export function SessionPage() {
                 />
               </div>
             ) : null}
-          </motion.section>
+          </section>
         ) : null}
 
-        <motion.section
+        <section
           className="panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
           aria-labelledby="conversation-section-title"
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...springSoft, delay: 0.04 }}
         >
           <div className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-3 sm:h-14 sm:gap-3 sm:px-4">
             <ThinkingOrb
@@ -1390,7 +1381,7 @@ export function SessionPage() {
                   onClick={() => void startVoice()}
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-fog sm:px-3",
-                    "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
+                    "cursor-pointer outline-none transition-[transform,background-color] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
                     "hover:bg-accent-hover",
                     "disabled:pointer-events-none disabled:opacity-40",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
@@ -1406,7 +1397,7 @@ export function SessionPage() {
                   onClick={pauseVoice}
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-fill px-2.5 text-[12px] font-semibold tracking-[-0.01em] text-ink sm:px-3",
-                    "cursor-pointer outline-none transition-[transform,background-color] duration-150 ease-out active:scale-[0.98]",
+                    "cursor-pointer outline-none transition-[transform,background-color] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
                     "hover:bg-accent-soft",
                     "focus-visible:ring-2 focus-visible:ring-ink/25",
                   )}
@@ -1456,15 +1447,16 @@ export function SessionPage() {
                     ref={chatScrollRef}
                     className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
                   >
-                    <AnimatePresence initial={false}>
+                    <AnimatePresence mode="popLayout" initial={false}>
                       {transcript.map((line) => {
                         const isUser = line.role === "user";
                         return (
                           <motion.article
                             key={line.id}
                             layout
-                            initial={reduce ? false : { opacity: 0, y: 6 }}
+                            initial={reduce ? false : { opacity: 0, y: 4 }}
                             animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.98 }}
                             transition={springLayout}
                             className={cn(
                               "mb-3 max-w-[min(40rem,94%)]",
@@ -1532,7 +1524,7 @@ export function SessionPage() {
               )}
             </div>
           </div>
-        </motion.section>
+        </section>
       </div>
     </main>
   );

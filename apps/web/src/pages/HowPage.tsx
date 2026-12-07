@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
-import { staggerContainer, staggerItem } from "../lib/motion";
+import { contentEnter } from "../lib/motion";
 
 const rows = [
   [
@@ -28,47 +28,43 @@ export function HowPage() {
   return (
     <main className="shell page-y max-w-2xl">
       <motion.div
-        variants={staggerContainer}
-        initial={reduce ? false : "initial"}
-        animate="animate"
+        initial={reduce ? false : contentEnter.initial}
+        animate={contentEnter.animate}
       >
-        <motion.h1
-          className="font-display text-[clamp(1.85rem,4.5vw,2.75rem)] font-bold leading-[1.05] tracking-[-0.04em] text-ink"
-          variants={staggerItem}
-        >
+        <h1 className="font-display text-[clamp(1.85rem,4.5vw,2.75rem)] font-bold leading-[1.05] tracking-[-0.04em] text-ink">
           How it works
-        </motion.h1>
-        <motion.p
-          className="type-body mt-3 max-w-lg text-[15px] text-mute sm:text-[16px]"
-          variants={staggerItem}
-        >
+        </h1>
+        <p className="type-body mt-3 max-w-lg text-[15px] text-mute sm:text-[16px]">
           Bring your own keys, then talk or type. Replies stay short. Secrets
           never leave your server.
-        </motion.p>
+        </p>
 
-        <motion.ol className="mt-8 sm:mt-10" variants={staggerContainer}>
+        <ol className="mt-8 sm:mt-10">
           {rows.map(([title, body], i) => (
-            <motion.li
+            <li
               key={title}
-              variants={staggerItem}
               className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 border-t border-rule py-5 first:border-t-0 first:pt-0"
             >
               <span className="font-mono pt-1 text-[12px] font-semibold tabular-nums text-mute">
                 {String(i + 1).padStart(2, "0")}
               </span>
               <div>
-                <p className="type-title text-[16px] text-ink sm:text-[17px]">{title}</p>
-                <p className="type-body mt-1.5 text-[14px] text-mute sm:text-[15px]">{body}</p>
+                <p className="type-title text-[16px] text-ink sm:text-[17px]">
+                  {title}
+                </p>
+                <p className="type-body mt-1.5 text-[14px] text-mute sm:text-[15px]">
+                  {body}
+                </p>
               </div>
-            </motion.li>
+            </li>
           ))}
-        </motion.ol>
+        </ol>
 
-        <motion.div className="mt-8" variants={staggerItem}>
+        <div className="mt-8">
           <Button variant="solid" asChild>
             <Link to="/signup">Sign up</Link>
           </Button>
-        </motion.div>
+        </div>
       </motion.div>
     </main>
   );

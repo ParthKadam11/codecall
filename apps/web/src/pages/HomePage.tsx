@@ -3,7 +3,12 @@ import { Cpu, FileCode2, KeyRound, Mic, Package } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { ThinkingOrb, type OrbState } from "thinking-orbs";
 import { useTheme } from "../hooks/useTheme";
-import { easeOutExpo } from "../lib/motion";
+import {
+  heroContainer,
+  heroDecoration,
+  heroLead,
+  heroSupport,
+} from "../lib/motion";
 import "../components/landing/home.css";
 
 const ORB_CYCLE: OrbState[] = ["listening", "composing", "listening", "searching"];
@@ -44,14 +49,13 @@ export function HomePage() {
 
   return (
     <main className="shell home">
-      <section className="home-hero">
-        <motion.div
-          className="home-copy"
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: easeOutExpo }}
-          data-enter
-        >
+      <motion.section
+        className="home-hero"
+        variants={heroContainer}
+        initial={reduce ? false : "initial"}
+        animate="animate"
+      >
+        <motion.div className="home-copy" variants={heroLead}>
           <h1 className="home-title">Talk to any public GitHub repo</h1>
           <p className="home-lead">
             Short spoken answers with real file cites. Bring your own keys. They
@@ -59,13 +63,7 @@ export function HomePage() {
           </p>
         </motion.div>
 
-        <motion.div
-          className="home-stage"
-          aria-hidden
-          initial={reduce ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.06, duration: 0.5, ease: easeOutExpo }}
-        >
+        <motion.div className="home-stage" aria-hidden variants={heroSupport}>
           <div className="home-orb-wrap">
             <div className="home-orb-glow" />
             <div className="home-orb-frame">
@@ -77,22 +75,20 @@ export function HomePage() {
                 className="home-orb-canvas"
               />
             </div>
-            <div className="home-chip" data-pos="tl">
+            <motion.div className="home-chip" data-pos="tl" variants={heroDecoration}>
               <span className="home-chip-dot" />
               {status}
-            </div>
-            <div className="home-chip" data-pos="br">
+            </motion.div>
+            <motion.div className="home-chip" data-pos="br" variants={heroDecoration}>
               source/index.ts:66
-            </div>
+            </motion.div>
           </div>
         </motion.div>
 
         <motion.ul
           className="home-flow"
           aria-label="Product capabilities"
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.12, duration: 0.45, ease: easeOutExpo }}
+          variants={heroSupport}
         >
           {FLOW.map((item, i) => {
             const Icon = item.icon;
@@ -107,7 +103,7 @@ export function HomePage() {
             );
           })}
         </motion.ul>
-      </section>
+      </motion.section>
     </main>
   );
 }

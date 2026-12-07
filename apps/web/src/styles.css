@@ -40,6 +40,8 @@
   --fill: #f4f5f7;
   --elevated: #ffffff;
   --ember: #c45c26;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   color-scheme: light;
 }
 
@@ -59,6 +61,8 @@
   --fill: #1a1a1a;
   --elevated: #141414;
   --ember: #e07a3a;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   color-scheme: dark;
 }
 
@@ -188,5 +192,45 @@
 
   .chip {
     @apply inline-flex h-7 items-center rounded-md bg-fill px-2.5 text-[11px] font-semibold tracking-[-0.01em];
+  }
+}
+
+@keyframes cc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cc-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cc-backdrop {
+  animation: cc-fade-in 250ms var(--ease-out) both;
+}
+
+.cc-modal {
+  animation: cc-modal-in 250ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-backdrop,
+  .cc-modal {
+    animation-name: cc-fade-in;
+    animation-duration: 120ms;
+  }
+
+  .cc-modal {
+    transform: none;
   }
 }

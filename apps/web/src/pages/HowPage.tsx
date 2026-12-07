@@ -26,27 +26,27 @@ export function HowPage() {
   const reduce = useReducedMotion();
 
   return (
-    <main className="shell max-w-2xl py-10 sm:py-16">
+    <main className="shell page-y max-w-2xl">
       <motion.div
         variants={staggerContainer}
         initial={reduce ? false : "initial"}
         animate="animate"
       >
         <motion.h1
-          className="type-title text-[clamp(2rem,4.5vw,2.6rem)] text-ink"
+          className="font-display text-[clamp(1.85rem,4.5vw,2.75rem)] font-bold leading-[1.05] tracking-[-0.04em] text-ink"
           variants={staggerItem}
         >
           How it works
         </motion.h1>
         <motion.p
-          className="type-body mt-3 max-w-lg text-[16px] text-mute"
+          className="type-body mt-3 max-w-lg text-[15px] text-mute sm:text-[16px]"
           variants={staggerItem}
         >
           Bring your own keys, then talk or type. Replies stay short. Secrets
           never leave your server.
         </motion.p>
 
-        <motion.ol className="mt-10" variants={staggerContainer}>
+        <motion.ol className="mt-8 sm:mt-10" variants={staggerContainer}>
           {rows.map(([title, body], i) => (
             <motion.li
               key={title}
@@ -57,8 +57,8 @@ export function HowPage() {
                 {String(i + 1).padStart(2, "0")}
               </span>
               <div>
-                <p className="type-title text-[17px] text-ink">{title}</p>
-                <p className="type-body mt-1.5 text-[15px] text-mute">{body}</p>
+                <p className="type-title text-[16px] text-ink sm:text-[17px]">{title}</p>
+                <p className="type-body mt-1.5 text-[14px] text-mute sm:text-[15px]">{body}</p>
               </div>
             </motion.li>
           ))}

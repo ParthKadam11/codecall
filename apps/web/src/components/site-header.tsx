@@ -21,13 +21,11 @@ export function SiteHeader() {
     <>
       <header
         className={cn(
-          "z-40 shrink-0 bg-fog",
-          isHome
-            ? "relative"
-            : "sticky top-0 border-b border-rule/80 backdrop-blur-md",
+          "z-40 shrink-0 border-b border-rule/80 bg-fog",
+          isHome ? "relative" : "sticky top-0 backdrop-blur-md",
         )}
       >
-        <div className="shell flex h-12 flex-nowrap items-center justify-between gap-2 sm:h-14 sm:gap-4">
+        <div className="shell flex h-12 flex-nowrap items-center justify-between gap-2 sm:h-14 sm:gap-3">
           <NavLink
             to="/"
             className="group flex min-w-0 shrink items-center gap-2 text-ink transition-opacity hover:opacity-75 focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:gap-2.5"

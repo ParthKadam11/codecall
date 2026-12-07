@@ -656,9 +656,9 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-rule/50 bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
+        className="flex max-h-[min(92vh,52rem)] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-rule bg-elevated shadow-[0_24px_80px_rgba(16,20,28,0.22)]"
       >
-        <div className="flex shrink-0 items-center gap-3 border-b border-rule/50 px-5 py-4">
+        <div className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0 flex-1">
             <h2
               id={titleId}
@@ -685,7 +685,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
           className="flex min-h-0 flex-1 flex-col"
           noValidate
         >
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:space-y-6 sm:px-5">
                 {getCachedUser() ? (
                   <p className="rounded-lg bg-fill px-3 py-2 text-[12px] font-medium leading-snug text-mute">
                     Signed in as{" "}
@@ -1277,7 +1277,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-rule/50 px-5 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-rule px-4 py-3 sm:px-5">
             <Button type="button" variant="ghost" onClick={onClose}>
               Close
             </Button>

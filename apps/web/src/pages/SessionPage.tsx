@@ -1166,17 +1166,17 @@ export function SessionPage() {
   const empty = transcript.length === 0 && !partial;
 
   return (
-    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-3 sm:h-[calc(100dvh-3.5rem)] sm:py-5">
+    <main className="shell relative flex h-[calc(100dvh-3rem)] flex-col overflow-hidden py-3 sm:h-[calc(100dvh-3.5rem)] sm:py-4">
       <ImpactFlash active={flash} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden sm:gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
         <motion.section
           initial={reduce ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={springSoft}
-          className="flex shrink-0 flex-col gap-1.5 sm:gap-2"
-          aria-labelledby="repo-section-title"
-        >
+              className="flex shrink-0 flex-col gap-2"
+              aria-labelledby="repo-section-title"
+            >
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <h2
@@ -1353,7 +1353,7 @@ export function SessionPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...springSoft, delay: 0.04 }}
         >
-          <div className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-3 sm:h-[3.25rem] sm:gap-3 sm:px-4">
+          <div className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-rule px-3 sm:h-14 sm:gap-3 sm:px-4">
             <ThinkingOrb
               state={orbState(callState, voiceStarting, wsStatus)}
               size={32}
@@ -1437,7 +1437,7 @@ export function SessionPage() {
 
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               {empty ? (
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 py-8 sm:gap-6 sm:px-5 sm:py-10">
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-3 py-8 sm:gap-5 sm:px-4 sm:py-10">
                   <div className="max-w-sm text-center">
                     <p className="text-[15px] font-semibold tracking-[-0.02em] text-ink">
                       Ask the repo
@@ -1454,7 +1454,7 @@ export function SessionPage() {
                 <>
                   <div
                     ref={chatScrollRef}
-                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2.5 sm:px-4 sm:py-3"
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
                   >
                     <AnimatePresence initial={false}>
                       {transcript.map((line) => {
@@ -1525,7 +1525,7 @@ export function SessionPage() {
                       </article>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 justify-center border-t border-rule px-3.5 py-3 sm:px-4">
+                  <div className="flex shrink-0 justify-center border-t border-rule px-3 py-3 sm:px-4">
                     {composer}
                   </div>
                 </>

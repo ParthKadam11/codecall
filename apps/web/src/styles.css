@@ -166,6 +166,22 @@
     @apply mx-auto w-full max-w-6xl px-5 sm:px-6;
   }
 
+  /* Shared marketing / content page vertical rhythm (matches header shell). */
+  .page-y {
+    @apply py-10 sm:py-14;
+  }
+
+  /* Fill viewport under sticky header (h-12 / sm:h-14). */
+  .page-fill {
+    min-height: calc(100dvh - 3rem);
+  }
+
+  @media (min-width: 640px) {
+    .page-fill {
+      min-height: calc(100dvh - 3.5rem);
+    }
+  }
+
   .panel {
     @apply rounded-md border border-rule bg-elevated;
   }

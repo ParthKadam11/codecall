@@ -45,7 +45,7 @@ export function ChatSidebar({
 }: Props) {
   if (collapsed) {
     return (
-      <aside className="flex w-10 shrink-0 flex-col items-center gap-2 border-r border-rule bg-fog py-2.5 sm:w-12 sm:py-3">
+      <aside className="flex w-10 shrink-0 flex-col items-center gap-2 border-r border-rule bg-fog py-3 sm:w-12">
         <button
           type="button"
           onClick={onToggleCollapsed}
@@ -82,8 +82,8 @@ export function ChatSidebar({
           "md:relative md:inset-auto md:z-auto md:w-[15rem] md:shrink-0 md:shadow-none",
         )}
       >
-        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-rule px-2">
-          <p className="type-title min-w-0 flex-1 truncate px-1.5 text-[14px] text-ink">
+        <div className="flex h-12 shrink-0 items-center gap-1 border-b border-rule px-2 sm:h-14 sm:px-3">
+          <p className="type-title min-w-0 flex-1 truncate px-1.5 text-[14px] text-ink sm:text-[15px]">
             Chats
           </p>
           <button

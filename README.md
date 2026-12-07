@@ -1,7 +1,7 @@
 # CodeCall
 
 <!-- Screenshot: drop the hero image at docs/hero.png (shown below the title). -->
-![CodeCall](docs/hero.png)
+![CodeCall](docs/demo-1.png)
 
 Talk or text with any **public GitHub repo**. Paste a URL, index the tarball `@` SHA, ask by voice or text, and get short answers with real file cites.
 

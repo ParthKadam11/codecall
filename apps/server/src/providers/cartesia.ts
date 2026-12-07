@@ -110,6 +110,24 @@ export class CartesiaTtsProvider implements TtsProvider {
           fail(new Error("Cartesia WebSocket open timeout"));
         }, 10_000);
 
+        ws.once("unexpected-response", (_req, res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (c: Buffer) => chunks.push(c));
+          res.on("end", () => {
+            const body = Buffer.concat(chunks).toString("utf8").slice(0, 240);
+            const status = res.statusCode ?? 0;
+            const hint =
+              status === 401 || status === 403
+                ? "Check your Cartesia API key in Settings / wallet."
+                : "Cartesia WebSocket handshake failed.";
+            fail(
+              new Error(
+                `Cartesia HTTP ${status}: ${hint}${body ? ` (${body})` : ""}`,
+              ),
+            );
+          });
+        });
+
         ws.once("open", () => {
           clearTimeout(timer);
           if (signal?.aborted) {

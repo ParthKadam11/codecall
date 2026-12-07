@@ -81,17 +81,44 @@ export class DeepgramSttProvider implements SttProvider {
     };
 
     await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) reject(err);
+        else resolve();
+      };
       const timer = setTimeout(() => {
-        reject(new Error("Deepgram WebSocket open timeout"));
+        finish(new Error("Deepgram WebSocket open timeout"));
       }, 10_000);
       dg.once("open", () => {
-        clearTimeout(timer);
         handlers.onOpen?.();
-        resolve();
+        finish();
+      });
+      // Node `ws` surfaces handshake failures as "Unexpected server response: NNN"
+      // unless we read the HTTP body here.
+      dg.once("unexpected-response", (_req, res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const body = Buffer.concat(chunks).toString("utf8").slice(0, 240);
+          const status = res.statusCode ?? 0;
+          const hint =
+            status === 401 || status === 403
+              ? "Check your Deepgram API key in Settings / wallet."
+              : status === 400
+                ? "Deepgram rejected the stream config."
+                : "Deepgram WebSocket handshake failed.";
+          finish(
+            new Error(
+              `Deepgram HTTP ${status}: ${hint}${body ? ` (${body})` : ""}`,
+            ),
+          );
+        });
       });
       dg.once("error", (err) => {
-        clearTimeout(timer);
-        reject(err instanceof Error ? err : new Error(String(err)));
+        finish(err instanceof Error ? err : new Error(String(err)));
       });
     });
 

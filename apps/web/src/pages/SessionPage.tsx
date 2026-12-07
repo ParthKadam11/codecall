@@ -234,6 +234,8 @@ export function SessionPage() {
   const credentialsPushedRef = useRef(false);
   const credentialsAckRef = useRef(false);
   const lastCredPayloadRef = useRef<string>("");
+  const voiceReadyRef = useRef(false);
+  const credWaitersRef = useRef<Array<(ok: boolean) => void>>([]);
   const providerOptsRef = useRef<ProviderOption[]>([]);
   const providerSelRef = useRef<ProviderSel | null>(null);
   const browserLiteRef = useRef(false);
@@ -594,6 +596,7 @@ export function SessionPage() {
           onCredentials(ev) {
             const ready = ev.ready.llm || hasLlmCredentialsReady();
             setKeysReady(ready);
+            voiceReadyRef.current = Boolean(ev.ready.voice);
             // Don't ack the empty pre-BYOK snapshot — wait until the vault
             // reflects session keys or operator env already has providers.
             if (
@@ -602,9 +605,15 @@ export function SessionPage() {
             ) {
               credentialsAckRef.current = true;
             }
+            if (ev.ready.voice || ev.sessionScoped) {
+              const waiters = credWaitersRef.current.splice(0);
+              for (const w of waiters) w(Boolean(ev.ready.voice));
+            }
             if (ev.ready.voice) {
               setDegradeHint((h) =>
-                h && /No (TTS|STT) configured/i.test(h) ? null : h,
+                h && /No (TTS|STT) configured|Unexpected server response|Deepgram HTTP/i.test(h)
+                  ? null
+                  : h,
               );
             }
             if (
@@ -923,8 +932,33 @@ export function SessionPage() {
       }
       // Re-push browser keys so voice never starts against an empty vault.
       pushSessionCredentials(undefined, { force: true });
-      // Brief yield so set_credentials / auth apply before start_call.
-      await new Promise((r) => setTimeout(r, 80));
+
+      // Wait until the server confirms voice keys are in the session vault.
+      // Starting before that yields Deepgram "Unexpected server response: 401".
+      if (!voiceReadyRef.current) {
+        const ready = await new Promise<boolean>((resolve) => {
+          let settled = false;
+          const done = (ok: boolean) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            credWaitersRef.current = credWaitersRef.current.filter(
+              (w) => w !== done,
+            );
+            resolve(ok);
+          };
+          const timer = window.setTimeout(() => {
+            done(voiceReadyRef.current);
+          }, 2500);
+          credWaitersRef.current.push(done);
+        });
+        if (!ready) {
+          throw new Error(
+            "Voice keys are not loaded yet. Open Settings, save Deepgram + Cartesia keys to your wallet, then try Start again.",
+          );
+        }
+      }
+
       await playerRef.current?.unlock();
       sessionRef.current?.send({
         type: "start_call",

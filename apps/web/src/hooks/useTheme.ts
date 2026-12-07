@@ -3,7 +3,6 @@ import {
   createElement,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -20,22 +19,6 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => readTheme());
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      try {
-        if (localStorage.getItem("codecall-theme")) return;
-      } catch {
-        return;
-      }
-      const next: Theme = mq.matches ? "dark" : "light";
-      applyTheme(next);
-      setThemeState(next);
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   const setTheme = useCallback((next: Theme) => {
     applyTheme(next);

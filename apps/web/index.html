@@ -9,18 +9,13 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" data-codecall-favicon="1" />
     <link rel="alternate icon" href="/favicon-32.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#10141c" />
+    <meta name="theme-color" content="#ffffff" />
     <script>
       (() => {
         try {
           const stored = localStorage.getItem("codecall-theme");
-          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          const theme =
-            stored === "light" || stored === "dark"
-              ? stored
-              : prefersDark
-                ? "dark"
-                : "light";
+          // Default is always light; ignore OS preference. Toggle still works.
+          const theme = stored === "dark" ? "dark" : "light";
           document.documentElement.dataset.theme = theme;
           const meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {

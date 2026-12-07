@@ -61,7 +61,22 @@ export function SiteHeader() {
                 <span className="inline-flex h-8 items-center px-2.5 text-mute">
                   …
                 </span>
-              ) : signedIn ? (
+              ) : isSignup || !signedIn ? (
+                // Login / signup flow: never show Open session
+                <NavLink
+                  to="/signup"
+                  className={({ isActive }) =>
+                    cn(
+                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
+                      isActive || isSignup
+                        ? "border-ink bg-ink text-fog"
+                        : "border-ink text-ink hover:bg-ink hover:text-fog",
+                    )
+                  }
+                >
+                  Sign up
+                </NavLink>
+              ) : (
                 <NavLink
                   to="/session"
                   className={({ isActive }) =>
@@ -77,20 +92,6 @@ export function SiteHeader() {
                     {isSession ? "Session" : "Open"}
                   </span>
                   <span className="hidden sm:inline">Open session</span>
-                </NavLink>
-              ) : (
-                <NavLink
-                  to="/signup"
-                  className={({ isActive }) =>
-                    cn(
-                      "inline-flex h-8 items-center rounded-md border px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:px-3",
-                      isActive || isSignup
-                        ? "border-ink bg-ink text-fog"
-                        : "border-ink text-ink hover:bg-ink hover:text-fog",
-                    )
-                  }
-                >
-                  Sign up
                 </NavLink>
               )}
             </nav>

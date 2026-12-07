@@ -1,5 +1,5 @@
 import type { SettingsUpdate, SettingsView } from "@codecall/shared";
-import { LoaderCircle, X } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -198,6 +198,9 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const [secrets, setSecrets] = useState<SecretDraft>({});
   const [values, setValues] = useState<ValueDraft>({});
   const [customLlmModel, setCustomLlmModel] = useState(false);
+  const [revealedSecrets, setRevealedSecrets] = useState<
+    Partial<Record<string, boolean>>
+  >({});
 
   const llmProvider = values.llmProvider ?? "groq";
   const sttProvider = values.sttProvider ?? "auto";
@@ -265,6 +268,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     setError(null);
     setOk(null);
     setSecrets({});
+    setRevealedSecrets({});
     setCustomLlmModel(false);
 
     void (async () => {
@@ -526,6 +530,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   ) {
     const meta = view?.secrets[key];
     const mustEnter = required && secretNeeded(view, secrets, key);
+    const revealed = Boolean(revealedSecrets[key]);
     return (
       <Field
         key={key}
@@ -543,26 +548,42 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
         }
       >
         <div className="flex gap-1.5">
-          <Input
-            id={`sec-${key}`}
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            required={mustEnter}
-            placeholder={meta?.set ? "•••• (unchanged)" : placeholder}
-            value={secrets[key] ?? ""}
-            onChange={(e) =>
-              setSecrets((s) => ({
-                ...s,
-                [key]: e.target.value,
-              }))
-            }
-            className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-          />
+          <div className="relative min-w-0 flex-1">
+            <Input
+              id={`sec-${key}`}
+              type={revealed ? "text" : "password"}
+              autoComplete="off"
+              spellCheck={false}
+              required={mustEnter}
+              placeholder={meta?.set ? "•••• (unchanged)" : placeholder}
+              value={secrets[key] ?? ""}
+              onChange={(e) =>
+                setSecrets((s) => ({
+                  ...s,
+                  [key]: e.target.value,
+                }))
+              }
+              className="h-10 min-h-0 rounded-2xl px-3 pr-10 text-[14px]"
+            />
+            <button
+              type="button"
+              className="absolute right-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+              aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
+              onClick={() =>
+                setRevealedSecrets((s) => ({ ...s, [key]: !s[key] }))
+              }
+            >
+              {revealed ? (
+                <EyeOff className="size-3.5" strokeWidth={2} aria-hidden />
+              ) : (
+                <Eye className="size-3.5" strokeWidth={2} aria-hidden />
+              )}
+            </button>
+          </div>
           {meta?.set ? (
             <button
               type="button"
-                                className="h-10 shrink-0 cursor-pointer rounded-lg bg-fill px-3 text-[11px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+              className="h-10 shrink-0 cursor-pointer rounded-lg bg-fill px-3 text-[11px] font-semibold tracking-[-0.01em] text-mute transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
               onClick={() => setSecrets((s) => ({ ...s, [key]: "" }))}
             >
               Clear

@@ -93,6 +93,46 @@ function parseArgs(raw: string | undefined): Record<string, unknown> {
 }
 
 /**
+ * Collapse tool-call history into plain text so a no-tools final answer
+ * does not trip Groq gpt-oss ("Tool choice is none, but model called a tool").
+ */
+function flattenForFinalAnswer(messages: LlmMessage[]): LlmMessage[] {
+  const out: LlmMessage[] = [];
+  const toolBits: string[] = [];
+  for (const m of messages) {
+    if (m.role === "system" || (m.role === "user" && !toolBits.length)) {
+      out.push(m);
+      continue;
+    }
+    if (m.role === "assistant" && m.toolCalls?.length) {
+      continue;
+    }
+    if (m.role === "tool") {
+      toolBits.push(`${m.name ?? "tool"}: ${m.content.slice(0, 2000)}`);
+      continue;
+    }
+    if (m.role === "assistant" || m.role === "user") {
+      out.push(m);
+    }
+  }
+  if (toolBits.length) {
+    out.push({
+      role: "user",
+      content:
+        "Tool results:\n" +
+        toolBits.join("\n") +
+        "\n\nAnswer now in 1-2 short sentences. Do not call tools.",
+    });
+  } else {
+    out.push({
+      role: "user",
+      content: "Answer now in 1-2 short sentences. Do not call tools.",
+    });
+  }
+  return out;
+}
+
+/**
  * OpenAI Chat Completions–compatible LLM (Groq, OpenRouter, Ollama, LM Studio, Together, …).
  */
 export class OpenAiCompatibleLlmProvider implements LlmProvider {
@@ -128,14 +168,18 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     tools: unknown[],
     signal?: AbortSignal,
   ): Promise<LlmChatResult> {
+    const useTools = tools.length > 0;
+    const apiMessages = toApiMessages(
+      useTools ? messages : flattenForFinalAnswer(messages),
+    );
     const body: Record<string, unknown> = {
       model: this.model,
       stream: false,
       temperature: 0.3,
       max_tokens: 500,
-      messages: toApiMessages(messages),
+      messages: apiMessages,
     };
-    if (tools.length > 0) {
+    if (useTools) {
       body.tools = tools;
       body.tool_choice = "auto";
       // Prefer one well-formed call; reduces Groq tool_use_failed from partial args.
@@ -151,6 +195,54 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
 
     if (!res.ok) {
       const errBody = await res.text().catch(() => "");
+      // One retry with a harder flatten if Groq still tries to tool-call.
+      if (
+        !useTools &&
+        /Tool choice is none.*called a tool|tool_use_failed/i.test(errBody)
+      ) {
+        const retryBody = {
+          ...body,
+          messages: toApiMessages([
+            {
+              role: "system",
+              content:
+                "You are CodeCall. Reply in 1-2 short spoken sentences. Never call tools.",
+            },
+            {
+              role: "user",
+              content:
+                flattenForFinalAnswer(messages)
+                  .filter((m) => m.role === "user")
+                  .map((m) => m.content)
+                  .join("\n\n") || "Answer briefly without tools.",
+            },
+          ]),
+        };
+        const retry = await fetch(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: this.headers(),
+          body: JSON.stringify(retryBody),
+          signal,
+        });
+        if (retry.ok) {
+          const json = (await retry.json()) as {
+            choices?: Array<{
+              message?: {
+                content?: string | null;
+                tool_calls?: Array<{
+                  id: string;
+                  function?: { name?: string; arguments?: string };
+                }>;
+              };
+            }>;
+          };
+          const msg = json.choices?.[0]?.message;
+          return {
+            content: (msg?.content ?? "").trim(),
+            toolCalls: [],
+          };
+        }
+      }
       throw new Error(
         `${this.name} error ${res.status}: ${errBody.slice(0, 240)}`,
       );
@@ -207,7 +299,8 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
         stream: true,
         temperature: 0.4,
         max_tokens: 180,
-        messages: toApiMessages(messages),
+        // Same flatten as chat() — gpt-oss otherwise 400s mid-stream.
+        messages: toApiMessages(flattenForFinalAnswer(messages)),
       }),
       signal,
     });

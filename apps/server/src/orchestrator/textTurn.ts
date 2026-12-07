@@ -32,7 +32,8 @@ function isToolSchemaError(message: string): boolean {
   return (
     m.includes("tool_use_failed") ||
     m.includes("tool call validation failed") ||
-    m.includes("failed_generation")
+    m.includes("failed_generation") ||
+    m.includes("tool choice is none")
   );
 }
 

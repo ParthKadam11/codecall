@@ -67,7 +67,7 @@ Mic PCM → server WS → Deepgram live STT
 
 | Concern | Behavior |
 |---|---|
-| Target latency | ~**800 ms p50** no-tool: Deepgram endpoint → first Cartesia chunk (**hosted path only**) |
+| Hosted latency | Measured ~**565 ms p50** / ~**664 ms p90** (utterance → first Cartesia audio on Deepgram → Groq → Cartesia). Aim under ~**800 ms p50**. BYOK/local not held to this. |
 | Slow tools | Prerecorded “Let me look…” filler by ~**700 ms** |
 | Barge-in | Client energy VAD cancels playback and aborts in-flight LLM/TTS |
 | Slots | Concurrent voice capped (`MAX_CONCURRENT_VOICE_SESSIONS`, default 2) |

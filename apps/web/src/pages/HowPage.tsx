@@ -14,7 +14,7 @@ const rows = [
   ],
   [
     "Ask",
-    "Voice and text share the same tools, history, and cite rules.",
+    "Voice and text share the same tools, history, and cite rules. Hosted path (Deepgram → Groq → Cartesia) typically lands first audio around 0.6s.",
   ],
   [
     "Cite",

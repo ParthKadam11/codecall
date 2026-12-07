@@ -120,8 +120,9 @@ export function SignupPage() {
             Sign up to talk to any public repo
           </h1>
           <p className="type-body max-w-md text-[15px] text-mute sm:text-[16px]">
-            Short spoken answers with real file cites. Bring your own keys.
-            They stay in your wallet after you sign in.
+            Short spoken answers with real file cites. Hosted voice first audio
+            typically ~0.6s. Bring your own keys; they stay in your wallet after
+            you sign in.
           </p>
         </div>
 

@@ -233,16 +233,16 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
       arguments: parseArgs(c.function?.arguments),
     }));
 
-    // gpt-oss sometimes parks prose in `reasoning` while content is empty.
     let content = (msg?.content ?? "").trim();
+    // gpt-oss often returns empty `content` after tools. Prefer a short
+    // grounded blurb from tool payloads over leaking chain-of-thought.
     if (!content && !toolCalls.length) {
-      const reasoning = (msg?.reasoning ?? "").trim();
-      // Last sentence of reasoning is often the drafted answer.
-      const sentences = reasoning
-        .split(/(?<=[.!?])\s+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      content = sentences.at(-1) || reasoning.slice(0, 220);
+      const bits = messages
+        .filter((m) => m.role === "tool")
+        .map((m) => m.content.replace(/\s+/g, " ").slice(0, 180));
+      if (bits.length) {
+        content = `From the repo lookup: ${bits[0]}`;
+      }
     }
     return {
       content,

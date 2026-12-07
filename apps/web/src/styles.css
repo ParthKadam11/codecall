@@ -75,6 +75,8 @@
 
   html {
     overflow-x: clip;
+    /* Keep layout width stable when a modal/select toggles body overflow. */
+    scrollbar-gutter: stable;
   }
 
   /* Kill color transitions for one frame while data-theme flips. */

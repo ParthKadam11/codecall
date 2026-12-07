@@ -22,8 +22,8 @@ type SelectProps = {
 };
 
 const triggerSize = {
-  sm: "h-9 rounded-lg px-3 text-[13px]",
-  md: "h-10 rounded-lg px-3.5 text-[14px]",
+  sm: "h-9 px-3 text-[13px]",
+  md: "h-10 px-3.5 text-[14px]",
 } as const;
 
 /**
@@ -41,9 +41,13 @@ export function Select({
   className,
   "aria-label": ariaLabel,
 }: SelectProps) {
+  // Radix needs the controlled value to match an Item exactly.
+  const safeValue =
+    value && options.some((o) => o.value === value) ? value : undefined;
+
   return (
     <SelectPrimitive.Root
-      value={value || undefined}
+      value={safeValue}
       onValueChange={onValueChange}
       disabled={disabled}
       required={required}
@@ -52,8 +56,8 @@ export function Select({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 border border-rule/80 bg-elevated font-semibold tracking-[-0.015em] text-ink outline-none",
-          "transition-[border-color,box-shadow,background-color] duration-150 ease-out",
+          "group flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md border border-rule/80 bg-elevated font-semibold tracking-[-0.015em] text-ink outline-none",
+          "transition-[border-color,box-shadow,background-color] duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]",
           "hover:border-ink/35",
           "focus-visible:border-ink focus-visible:shadow-[0_0_0_3px_var(--accent-soft)]",
           "data-[placeholder]:font-medium data-[placeholder]:text-mute",
@@ -67,7 +71,7 @@ export function Select({
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon asChild>
           <ChevronDown
-            className="size-3.5 shrink-0 text-mute transition-transform duration-150 group-data-[state=open]:rotate-180"
+            className="size-3.5 shrink-0 text-mute transition-transform duration-[160ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] group-data-[state=open]:rotate-180"
             strokeWidth={2.25}
             aria-hidden
           />
@@ -81,10 +85,8 @@ export function Select({
           collisionPadding={12}
           className={cn(
             "z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] overflow-hidden",
-            "rounded-2xl border border-rule/70 bg-elevated shadow-[0_12px_40px_rgba(0,0,0,0.16)]",
-            "origin-[var(--radix-select-content-transform-origin)]",
-            "data-[state=open]:opacity-100 data-[state=closed]:opacity-0",
-            "transition-opacity duration-120 ease-out",
+            "rounded-md border border-rule bg-elevated shadow-[0_12px_40px_rgba(0,0,0,0.16)]",
+            "data-[state=open]:animate-none",
           )}
         >
           <SelectPrimitive.Viewport className="p-1.5">
@@ -94,7 +96,7 @@ export function Select({
                 value={o.value}
                 disabled={o.disabled}
                 className={cn(
-                  "relative flex cursor-pointer items-center gap-2 rounded-xl py-2 pr-3 pl-8 text-[13px] font-semibold tracking-[-0.01em] text-ink outline-none select-none",
+                  "relative flex cursor-pointer items-center gap-2 rounded-md py-2 pr-3 pl-8 text-[13px] font-semibold tracking-[-0.01em] text-ink outline-none select-none",
                   "data-[highlighted]:bg-fill data-[highlighted]:text-ink",
                   "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
                   "data-[state=checked]:bg-accent-soft",

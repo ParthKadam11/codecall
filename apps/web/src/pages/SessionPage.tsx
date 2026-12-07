@@ -667,11 +667,15 @@ export function SessionPage() {
   }
 
   function changeProviders(patch: { stt?: string; tts?: string; llm?: string }) {
-    const next = {
+    const next: ProviderSel = {
       stt: patch.stt ?? providerSel?.stt ?? "",
       tts: patch.tts ?? providerSel?.tts ?? "",
       llm: patch.llm ?? providerSel?.llm ?? "",
+      path: providerSel?.path ?? "hosted",
     };
+    // Optimistic so the Select sticks on the chosen row before the WS echo.
+    setProviderSel(next);
+    providerSelRef.current = next;
     storeProviders(next);
     try {
       sessionRef.current?.send({ type: "set_providers", ...patch });
@@ -1453,10 +1457,9 @@ export function SessionPage() {
                         return (
                           <motion.article
                             key={line.id}
-                            layout
                             initial={reduce ? false : { opacity: 0, y: 4 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.98 }}
+                            exit={{ opacity: 0 }}
                             transition={springLayout}
                             className={cn(
                               "mb-3 max-w-[min(40rem,94%)]",

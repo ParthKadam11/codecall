@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Cpu, FileCode2, KeyRound, Mic, Package } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { ThinkingOrb, type OrbState } from "thinking-orbs";
+import type { OrbState } from "thinking-orbs";
+import { HeroOrb } from "../components/HeroOrb";
 import { useTheme } from "../hooks/useTheme";
 import {
   heroContainer,
@@ -67,13 +68,7 @@ export function HomePage() {
           <div className="home-orb-wrap">
             <div className="home-orb-glow" />
             <div className="home-orb-frame">
-              <ThinkingOrb
-                state={orbState}
-                size={64}
-                theme={orbTheme}
-                speed={1.05}
-                className="home-orb-canvas"
-              />
+              <HeroOrb state={orbState} theme={orbTheme} speed={1.05} />
             </div>
             <motion.div className="home-chip" data-pos="tl" variants={heroDecoration}>
               <span className="home-chip-dot" />

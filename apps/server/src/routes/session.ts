@@ -21,13 +21,7 @@ import {
   listProviderCatalog,
   resolveProviders,
 } from "../providers/router.js";
-import type {
-  LlmMessage,
-  LlmProvider,
-  SttLiveSession,
-  SttProvider,
-  TtsProvider,
-} from "../providers/types.js";
+import type { LlmMessage, SttLiveSession } from "../providers/types.js";
 import {
   credentialsWriteRateLimit,
   voiceStartRateLimit,
@@ -40,20 +34,15 @@ function send(socket: WebSocket, event: ServerEvent): void {
   }
 }
 
-function displayProviderId(
-  preferred: string | undefined,
-  resolvedName: string,
-): string {
+/** Echo the user's pin (not the fallback that actually ran) so the picker sticks. */
+function displayProviderId(preferred: string | undefined): string {
   const p = (preferred || "auto").trim().toLowerCase().replace(/_/g, "-");
   if (!p || p === "auto") return "auto";
-  return resolvedName;
+  return p;
 }
 
 function emitProviders(
   socket: WebSocket,
-  stt: SttProvider,
-  tts: TtsProvider,
-  llm: LlmProvider,
   path: ReturnType<typeof resolveProviders>["path"],
   llmModel: string,
   vault: SessionVault,
@@ -64,18 +53,9 @@ function emitProviders(
     send(socket, {
       type: "providers",
       path,
-      stt: displayProviderId(
-        overrides.stt ?? vault.values.sttProvider,
-        stt.name,
-      ),
-      tts: displayProviderId(
-        overrides.tts ?? vault.values.ttsProvider,
-        tts.name,
-      ),
-      llm: displayProviderId(
-        overrides.llm ?? vault.values.llmProvider,
-        llm.name,
-      ),
+      stt: displayProviderId(overrides.stt ?? vault.values.sttProvider),
+      tts: displayProviderId(overrides.tts ?? vault.values.ttsProvider),
+      llm: displayProviderId(overrides.llm ?? vault.values.llmProvider),
       llmModel,
       available: listProviderCatalog({ offerByok: true }),
     });
@@ -181,9 +161,6 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     const pushProviders = () => {
       emitProviders(
         socket,
-        stt,
-        tts,
-        llm,
         bundle.path,
         bundle.llmModel ?? "",
         vault,

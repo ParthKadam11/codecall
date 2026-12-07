@@ -35,7 +35,8 @@ function SelectField({
   const match = options.find(
     (o) => o.id.toLowerCase().replace(/_/g, "-") === normalized,
   );
-  const selectValue = match?.id ?? options[0]?.id ?? value;
+  // Prefer the exact catalog id so Radix controlled value matches an Item.
+  const selectValue = match?.id ?? (value || options[0]?.id || "");
   const empty = options.length === 0;
 
   return (
@@ -78,19 +79,33 @@ export function ProviderPicker({
   sttLocked,
   onChange,
 }: Props) {
-  const forKind = (kind: ProviderOption["kind"]) => {
+  const forKind = (kind: ProviderOption["kind"], selectedId?: string) => {
     const all = available.filter((o) => o.kind === kind);
     const real = all.filter((o) => !o.id.startsWith("stub"));
     const usable = real.filter((o) => o.available);
-    const list = usable.length ? usable : all.filter((o) => o.available);
-    // Keep Auto first so demos don't force a vendor pick.
+    // Show every real vendor (unavailable marked off) so a pin can stay visible.
+    const list = usable.length ? real : all.filter((o) => o.available);
     const auto = list.filter((o) => o.id === "auto");
     const rest = list.filter((o) => o.id !== "auto");
-    return [...auto, ...rest];
+    let ordered = [...auto, ...rest];
+    const sel = (selectedId || "").toLowerCase().replace(/_/g, "-");
+    if (
+      sel &&
+      sel !== "auto" &&
+      !ordered.some(
+        (o) => o.id.toLowerCase().replace(/_/g, "-") === sel,
+      )
+    ) {
+      const orphan = all.find(
+        (o) => o.id.toLowerCase().replace(/_/g, "-") === sel,
+      );
+      if (orphan) ordered = [...ordered, orphan];
+    }
+    return ordered;
   };
-  const sttOpts = forKind("stt");
-  const ttsOpts = forKind("tts");
-  const llmOpts = forKind("llm");
+  const sttOpts = forKind("stt", selection.stt);
+  const ttsOpts = forKind("tts", selection.tts);
+  const llmOpts = forKind("llm", selection.llm);
 
   return (
     <div className="grid gap-3 sm:grid-cols-3">

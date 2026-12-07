@@ -150,13 +150,13 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: min(11.5rem, 56vw);
+  width: min(13rem, 58vw);
   aspect-ratio: 1;
 }
 
 @media (min-width: 640px) {
   .home-orb-wrap {
-    width: min(16rem, 70vw);
+    width: min(17.5rem, 72vw);
   }
 }
 
@@ -179,18 +179,19 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: min(7.5rem, 46vw);
-  height: min(7.5rem, 46vw);
+  width: min(8.5rem, 52vw);
+  height: min(8.5rem, 52vw);
   border-radius: 50%;
   border: 1px solid var(--rule);
   background: var(--fog);
   box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow: hidden;
 }
 
 @media (min-width: 640px) {
   .home-orb-frame {
-    width: 10.5rem;
-    height: 10.5rem;
+    width: 11.5rem;
+    height: 11.5rem;
   }
 }
 
@@ -198,18 +199,19 @@
   background: var(--elevated);
 }
 
-.home-orb-canvas {
-  display: block;
-  width: 64px !important;
-  height: 64px !important;
-  transform: scale(1.65);
-  transform-origin: center;
+.home-orb-host {
+  display: grid;
+  place-items: center;
+  width: 92%;
+  height: 92%;
 }
 
-@media (min-width: 640px) {
-  .home-orb-canvas {
-    transform: scale(2.2);
-  }
+.home-orb-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  /* Never CSS-upscale a low-res bitmap; HeroOrb paints at device pixels. */
+  image-rendering: auto;
 }
 
 .home-chip {

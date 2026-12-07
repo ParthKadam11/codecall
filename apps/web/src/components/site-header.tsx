@@ -88,49 +88,43 @@ export function SiteHeader() {
               )}
             </nav>
 
-            {showAppChrome || (signedIn && !isHome) ? (
-              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                {signedIn && user ? (
-                  <>
-                    {user.picture ? (
-                      <img
-                        src={user.picture}
-                        alt=""
-                        className="size-7 rounded-full border border-rule object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      className="flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
-                      aria-label="Sign out"
-                      onClick={() => void logout()}
-                    >
-                      <LogOut className="size-3.5" strokeWidth={2} aria-hidden />
-                    </button>
-                  </>
-                ) : null}
-                {showAppChrome ? (
-                  <>
-                    <ThemeToggle className="size-8" />
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(true)}
-                      className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
-                      aria-label="Open settings"
-                    >
-                      <Settings
-                        className="size-3.5"
-                        strokeWidth={2}
-                        aria-hidden
-                      />
-                    </button>
-                  </>
-                ) : null}
-              </div>
-            ) : isSignup ? (
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {signedIn && user && !isHome ? (
+                <>
+                  {user.picture ? (
+                    <img
+                      src={user.picture}
+                      alt=""
+                      className="size-7 rounded-full border border-rule object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : null}
+                  <button
+                    type="button"
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                    aria-label="Sign out"
+                    onClick={() => void logout()}
+                  >
+                    <LogOut className="size-3.5" strokeWidth={2} aria-hidden />
+                  </button>
+                </>
+              ) : null}
               <ThemeToggle className="size-8" />
-            ) : null}
+              {showAppChrome ? (
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-mute transition-colors hover:bg-fill hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                  aria-label="Open settings"
+                >
+                  <Settings
+                    className="size-3.5"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>

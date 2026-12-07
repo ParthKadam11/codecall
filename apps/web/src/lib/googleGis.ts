@@ -52,6 +52,7 @@ export async function renderGoogleButton(
   parent: HTMLElement,
   clientId: string,
   onCredential: (jwt: string) => void,
+  options?: { theme?: "outline" | "filled_black" | "filled_blue" },
 ): Promise<void> {
   await loadGoogleGis();
   const gis = window.google?.accounts?.id;
@@ -67,7 +68,7 @@ export async function renderGoogleButton(
   });
   gis.renderButton(parent, {
     type: "standard",
-    theme: "outline",
+    theme: options?.theme ?? "outline",
     size: "medium",
     text: "signin_with",
     shape: "rectangular",

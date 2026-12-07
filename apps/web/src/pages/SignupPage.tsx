@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { BrandMark } from "../components/BrandMark";
 import { useAuth } from "../hooks/useAuth";
+import { useTheme } from "../hooks/useTheme";
 import { completeGoogleLogin } from "../lib/completeGoogleLogin";
 import { renderGoogleButton } from "../lib/googleGis";
 import { easeOutExpo } from "../lib/motion";
@@ -10,6 +11,7 @@ import { easeOutExpo } from "../lib/motion";
 export function SignupPage() {
   const reduce = useReducedMotion();
   const navigate = useNavigate();
+  const { theme } = useTheme();
   const { signedIn, ready, googleEnabled, googleClientId } = useAuth();
   const btnHost = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -19,25 +21,30 @@ export function SignupPage() {
     if (!ready || !googleEnabled || !googleClientId || signedIn) return;
     if (!btnHost.current) return;
     let cancelled = false;
-    void renderGoogleButton(btnHost.current, googleClientId, async (credential) => {
-      if (cancelled) return;
-      setBusy(true);
-      setError(null);
-      try {
-        await completeGoogleLogin(credential);
-        navigate("/session", { replace: true });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Sign-in failed");
-      } finally {
-        setBusy(false);
-      }
-    }).catch((err) => {
+    void renderGoogleButton(
+      btnHost.current,
+      googleClientId,
+      async (credential) => {
+        if (cancelled) return;
+        setBusy(true);
+        setError(null);
+        try {
+          await completeGoogleLogin(credential);
+          navigate("/session", { replace: true });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Sign-in failed");
+        } finally {
+          setBusy(false);
+        }
+      },
+      { theme: theme === "dark" ? "filled_black" : "outline" },
+    ).catch((err) => {
       setError(err instanceof Error ? err.message : "Google unavailable");
     });
     return () => {
       cancelled = true;
     };
-  }, [ready, googleEnabled, googleClientId, signedIn, navigate]);
+  }, [ready, googleEnabled, googleClientId, signedIn, navigate, theme]);
 
   if (ready && signedIn) {
     return <Navigate to="/session" replace />;
@@ -47,20 +54,19 @@ export function SignupPage() {
     <main className="shell flex flex-1 flex-col">
       <section className="grid min-h-[calc(100dvh-3.5rem)] flex-1 grid-cols-1 md:grid-cols-2">
         <motion.div
-          className="relative flex flex-col justify-center gap-8 border-b border-rule/70 py-12 md:border-b-0 md:border-r md:py-16 md:pr-10"
+          className="flex flex-col justify-center gap-8 border-b border-rule/70 py-12 md:border-b-0 md:border-r md:py-16 md:pr-10"
           initial={reduce ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: easeOutExpo }}
         >
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,rgba(16,20,28,0.05),transparent_55%)] dark:bg-[radial-gradient(ellipse_at_20%_20%,rgba(242,242,242,0.05),transparent_55%)]" />
-          <div className="relative space-y-4">
+          <div className="space-y-4">
             <BrandMark className="size-14" />
             <p className="text-[13px] font-semibold tracking-[-0.02em] text-mute">
               Continue to CodeCall
             </p>
           </div>
 
-          <div className="relative space-y-3">
+          <div className="space-y-3">
             {googleEnabled ? (
               <>
                 <div

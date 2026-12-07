@@ -8,8 +8,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { fetchSettings, saveSettings } from "../lib/api";
-import { getAdminToken, setAdminToken } from "../lib/adminToken";
+import {
+  getSessionCredentialDraft,
+  getSessionSecrets,
+  saveSessionCredentialDraft,
+} from "../lib/sessionCredentials";
 import {
   CARTESIA_MODELS,
   defaultLlmModel,
@@ -121,7 +124,65 @@ function secretNeeded(
   const draft = secrets[key];
   if (draft !== undefined && draft.trim() !== "") return false;
   if (draft === "") return true;
+  if (getSessionSecrets()[key]) return false;
   return !view?.secrets[key]?.set;
+}
+
+function draftAsView(): SettingsView {
+  const draft = getSessionCredentialDraft();
+  const mask = (key: string) => {
+    const v = draft.secrets[key];
+    if (!v) return { set: false as const };
+    return {
+      set: true as const,
+      hint: v.length <= 4 ? "••••" : `…${v.slice(-4)}`,
+    };
+  };
+  return {
+    writeProtected: false,
+    secrets: {
+      githubToken: mask("githubToken"),
+      groqApiKey: mask("groqApiKey"),
+      openaiApiKey: mask("openaiApiKey"),
+      anthropicApiKey: mask("anthropicApiKey"),
+      geminiApiKey: mask("geminiApiKey"),
+      llmApiKey: mask("llmApiKey"),
+      deepgramApiKey: mask("deepgramApiKey"),
+      cartesiaApiKey: mask("cartesiaApiKey"),
+      sarvamApiKey: mask("sarvamApiKey"),
+      assemblyAiApiKey: mask("assemblyAiApiKey"),
+      elevenLabsApiKey: mask("elevenLabsApiKey"),
+    },
+    values: {
+      llmProvider: draft.values.llmProvider || "groq",
+      llmModel: draft.values.llmModel || defaultLlmModel("groq"),
+      llmBaseUrl: draft.values.llmBaseUrl || "",
+      sttProvider: draft.values.sttProvider || "deepgram",
+      ttsProvider: draft.values.ttsProvider || "cartesia",
+      cartesiaVoiceId: draft.values.cartesiaVoiceId || "",
+      cartesiaModel: draft.values.cartesiaModel || "sonic-latest",
+      openaiBaseUrl: draft.values.openaiBaseUrl || "",
+      openaiTtsModel: draft.values.openaiTtsModel || "tts-1",
+      openaiTtsVoice: draft.values.openaiTtsVoice || "alloy",
+      sarvamBaseUrl: draft.values.sarvamBaseUrl || "",
+      sarvamLlmModel: draft.values.sarvamLlmModel || "",
+      sarvamSttModel: draft.values.sarvamSttModel || "saaras:v4",
+      sarvamTtsModel: draft.values.sarvamTtsModel || "bulbul:v4-flash",
+      sarvamTtsSpeaker:
+        draft.values.sarvamTtsSpeaker || "simran_en_customer",
+      sarvamLanguageCode: draft.values.sarvamLanguageCode || "en-IN",
+      elevenLabsVoiceId:
+        draft.values.elevenLabsVoiceId || "21m00Tcm4TlvDq8ikWAM",
+      elevenLabsModelId:
+        draft.values.elevenLabsModelId || "eleven_turbo_v2_5",
+      whisperUrl: draft.values.whisperUrl || "",
+      piperUrl: draft.values.piperUrl || "",
+      voiceDailyBudgetUsd: 0,
+      llmDailyBudgetUsd: 0,
+      maxConcurrentVoiceSessions: 0,
+      maxCallDurationSec: 0,
+    },
+  };
 }
 
 export function SettingsModal({ open, onClose, onSaved }: Props) {
@@ -134,7 +195,6 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
   const [secrets, setSecrets] = useState<SecretDraft>({});
   const [values, setValues] = useState<ValueDraft>({});
   const [customLlmModel, setCustomLlmModel] = useState(false);
-  const [adminTokenDraft, setAdminTokenDraft] = useState("");
 
   const llmProvider = values.llmProvider ?? "groq";
   const sttProvider = values.sttProvider ?? "auto";
@@ -185,67 +245,42 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
     setLoading(true);
     setError(null);
     setOk(null);
     setSecrets({});
     setCustomLlmModel(false);
-    setAdminTokenDraft(getAdminToken());
-    fetchSettings()
-      .then((v) => {
-        if (cancelled) return;
-        setView(v);
-        const provider = v.values.llmProvider || "groq";
-        const catalog = llmModelsForProvider(provider);
-        const model = v.values.llmModel || defaultLlmModel(provider);
-        setCustomLlmModel(
-          Boolean(model) && !catalog.some((o) => o.value === model),
-        );
-        setValues({
-          llmProvider: provider,
-          llmModel: model,
-          llmBaseUrl: v.values.llmBaseUrl,
-          sttProvider: v.values.sttProvider || "auto",
-          ttsProvider: v.values.ttsProvider || "auto",
-          cartesiaVoiceId: v.values.cartesiaVoiceId,
-          cartesiaModel: v.values.cartesiaModel || "sonic-latest",
-          openaiBaseUrl: v.values.openaiBaseUrl,
-          openaiTtsModel: v.values.openaiTtsModel || "tts-1",
-          openaiTtsVoice: v.values.openaiTtsVoice || "alloy",
-          sarvamBaseUrl: v.values.sarvamBaseUrl,
-          sarvamLlmModel:
-            v.values.sarvamLlmModel || "sarvam-105b-conversations",
-          sarvamSttModel: v.values.sarvamSttModel || "saaras:v4",
-          sarvamTtsModel: v.values.sarvamTtsModel || "bulbul:v4-flash",
-          sarvamTtsSpeaker:
-            v.values.sarvamTtsSpeaker || "simran_en_customer",
-          sarvamLanguageCode: v.values.sarvamLanguageCode || "en-IN",
-          elevenLabsVoiceId:
-            v.values.elevenLabsVoiceId || "21m00Tcm4TlvDq8ikWAM",
-          elevenLabsModelId:
-            v.values.elevenLabsModelId || "eleven_turbo_v2_5",
-          whisperUrl: v.values.whisperUrl,
-          piperUrl: v.values.piperUrl,
-          voiceDailyBudgetUsd: String(v.values.voiceDailyBudgetUsd),
-          llmDailyBudgetUsd: String(v.values.llmDailyBudgetUsd),
-          maxConcurrentVoiceSessions: String(
-            v.values.maxConcurrentVoiceSessions,
-          ),
-          maxCallDurationSec: String(v.values.maxCallDurationSec),
-        });
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Failed to load settings");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    const v = draftAsView();
+    setView(v);
+    const provider = v.values.llmProvider || "groq";
+    const catalog = llmModelsForProvider(provider);
+    const model = v.values.llmModel || defaultLlmModel(provider);
+    setCustomLlmModel(
+      Boolean(model) && !catalog.some((o) => o.value === model),
+    );
+    setValues({
+      llmProvider: provider,
+      llmModel: model,
+      llmBaseUrl: v.values.llmBaseUrl,
+      sttProvider: v.values.sttProvider || "deepgram",
+      ttsProvider: v.values.ttsProvider || "cartesia",
+      cartesiaVoiceId: v.values.cartesiaVoiceId,
+      cartesiaModel: v.values.cartesiaModel,
+      openaiBaseUrl: v.values.openaiBaseUrl,
+      openaiTtsModel: v.values.openaiTtsModel,
+      openaiTtsVoice: v.values.openaiTtsVoice,
+      sarvamBaseUrl: v.values.sarvamBaseUrl,
+      sarvamLlmModel: v.values.sarvamLlmModel,
+      sarvamSttModel: v.values.sarvamSttModel,
+      sarvamTtsModel: v.values.sarvamTtsModel,
+      sarvamTtsSpeaker: v.values.sarvamTtsSpeaker,
+      sarvamLanguageCode: v.values.sarvamLanguageCode,
+      elevenLabsVoiceId: v.values.elevenLabsVoiceId,
+      elevenLabsModelId: v.values.elevenLabsModelId,
+      whisperUrl: v.values.whisperUrl,
+      piperUrl: v.values.piperUrl,
+    });
+    setLoading(false);
   }, [open]);
 
   useEffect(() => {
@@ -341,12 +376,6 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
     setError(null);
     setOk(null);
     try {
-      if (view?.writeProtected) {
-        if (!adminTokenDraft.trim()) {
-          throw new Error("Admin token required to save settings.");
-        }
-        setAdminToken(adminTokenDraft.trim());
-      }
       const invalid = validateRequired();
       if (invalid) throw new Error(invalid);
 
@@ -388,26 +417,12 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
       if (llmProvider === "sarvam" && values.llmModel) {
         patch.sarvamLlmModel = values.llmModel;
       }
-      const numKeys = [
-        "voiceDailyBudgetUsd",
-        "llmDailyBudgetUsd",
-        "maxConcurrentVoiceSessions",
-        "maxCallDurationSec",
-      ] as const;
-      for (const key of numKeys) {
-        const raw = values[key];
-        if (raw === undefined || raw === "") continue;
-        const n = Number(raw);
-        if (!Number.isFinite(n)) {
-          throw new Error(`Invalid number for ${key}`);
-        }
-        patch[key] = n;
-      }
-
-      const next = await saveSettings(patch);
-      setView(next);
+      saveSessionCredentialDraft(patch);
+      setView(draftAsView());
       setSecrets({});
-      setOk("Saved on the server. New sessions will use these providers.");
+      setOk(
+        "Saved for this browser tab. Open a session and keys stay on the server for that connection only.",
+      );
       onSaved?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
@@ -494,8 +509,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               Settings
             </h2>
             <p className="mt-0.5 hidden text-[12px] font-medium text-mute sm:block">
-              <span className="text-danger">*</span> required · keys stay on the
-              server
+              Bring your own keys · applied to your live session only
             </p>
           </div>
           <button
@@ -521,37 +535,6 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               </p>
             ) : (
               <>
-                {view?.writeProtected ? (
-                  <section className="space-y-3 rounded-[16px] border border-rule/50 bg-elevated/50 px-3 py-3">
-                    <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                      Admin unlock
-                    </h3>
-                    <p className="text-[12px] font-medium text-mute">
-                      This server requires{" "}
-                      <code className="text-ink">ADMIN_TOKEN</code> to save
-                      settings. Token stays in this browser tab only.
-                    </p>
-                    <Field
-                      id="adminToken"
-                      label="Admin token"
-                      required
-                      hint="Matches ADMIN_TOKEN on the server"
-                    >
-                      <Input
-                        id="adminToken"
-                        type="password"
-                        autoComplete="off"
-                        spellCheck={false}
-                        required
-                        value={adminTokenDraft}
-                        onChange={(e) => setAdminTokenDraft(e.target.value)}
-                        placeholder="Bearer token"
-                        className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                      />
-                    </Field>
-                  </section>
-                ) : null}
-
                 <section className="space-y-3">
                   <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
                     Providers
@@ -703,8 +686,9 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                     API keys
                   </h3>
                   <p className="text-[12px] font-medium text-mute">
-                    Leave blank to keep a current key. Starred keys are required
-                    for the providers you selected (unless already set).
+                    Your keys never go into the shared server vault. They live in
+                    this tab, then on the server only for your open WebSocket
+                    session.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {needsGroqKey
@@ -1061,36 +1045,6 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
                   </section>
                 ) : null}
 
-                <section className="space-y-3">
-                  <h3 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
-                    Budgets
-                  </h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {(
-                      [
-                        ["voiceDailyBudgetUsd", "Voice daily budget (USD)"],
-                        ["llmDailyBudgetUsd", "LLM daily budget (USD)"],
-                        [
-                          "maxConcurrentVoiceSessions",
-                          "Max concurrent voice",
-                        ],
-                        ["maxCallDurationSec", "Max call duration (sec)"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <Field key={key} id={key} label={label} required>
-                        <Input
-                          id={key}
-                          type="number"
-                          step="any"
-                          required
-                          value={values[key] ?? ""}
-                          onChange={(e) => setValue(key, e.target.value)}
-                          className="h-10 min-h-0 rounded-2xl px-3 text-[14px]"
-                        />
-                      </Field>
-                    ))}
-                  </div>
-                </section>
               </>
             )}
 
@@ -1117,7 +1071,7 @@ export function SettingsModal({ open, onClose, onSaved }: Props) {
               {saving ? (
                 <LoaderCircle className="size-4 animate-spin" aria-hidden />
               ) : (
-                "Save"
+                "Save keys"
               )}
             </Button>
           </div>

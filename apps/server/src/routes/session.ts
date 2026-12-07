@@ -5,6 +5,16 @@ import { budget } from "../budget.js";
 import { env } from "../config.js";
 import { runTextTurn } from "../orchestrator/textTurn.js";
 import {
+  applyVaultPatch,
+  emptySessionVault,
+  mergeProviderEnv,
+  baseProviderEnv,
+  sessionCredentialsView,
+  wipeSessionVault,
+  withProviderEnv,
+  type SessionVault,
+} from "../providers/providerEnv.js";
+import {
   listProviderCatalog,
   resolveProviders,
 } from "../providers/router.js";
@@ -15,7 +25,10 @@ import type {
   SttProvider,
   TtsProvider,
 } from "../providers/types.js";
-import { voiceStartRateLimit } from "../rateLimit.js";
+import {
+  credentialsWriteRateLimit,
+  voiceStartRateLimit,
+} from "../rateLimit.js";
 
 function send(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === socket.OPEN) {
@@ -29,16 +42,27 @@ function emitProviders(
   tts: TtsProvider,
   llm: LlmProvider,
   path: ReturnType<typeof resolveProviders>["path"],
+  llmModel: string,
+  vault: SessionVault,
 ): void {
-  send(socket, {
-    type: "providers",
-    path,
-    stt: stt.name,
-    tts: tts.name,
-    llm: llm.name,
-    llmModel: env.llmModel,
-    available: listProviderCatalog(),
+  const merged = mergeProviderEnv(baseProviderEnv(), vault);
+  withProviderEnv(merged, () => {
+    send(socket, {
+      type: "providers",
+      path,
+      stt: stt.name,
+      tts: tts.name,
+      llm: llm.name,
+      llmModel,
+      available: listProviderCatalog({ offerByok: true }),
+    });
   });
+}
+
+function emitCredentials(socket: WebSocket, vault: SessionVault): void {
+  const merged = mergeProviderEnv(baseProviderEnv(), vault);
+  const view = sessionCredentialsView(vault, merged);
+  send(socket, { type: "credentials", ...view });
 }
 
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
@@ -51,8 +75,9 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     let turnInFlight = false;
     let maxCallTimer: ReturnType<typeof setTimeout> | null = null;
     const history: LlmMessage[] = [];
+    const vault = emptySessionVault();
 
-    let bundle = resolveProviders();
+    let bundle = resolveProviders(undefined, vault);
     let llm = bundle.llmProvider;
     let stt = bundle.sttProvider;
     let tts = bundle.ttsProvider;
@@ -102,8 +127,23 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       }, env.maxCallDurationSec * 1000);
     };
 
+    const refreshBundle = () => {
+      bundle = resolveProviders(overrides, vault);
+      llm = bundle.llmProvider;
+      stt = bundle.sttProvider;
+      tts = bundle.ttsProvider;
+    };
+
     const pushProviders = () => {
-      emitProviders(socket, stt, tts, llm, bundle.path);
+      emitProviders(
+        socket,
+        stt,
+        tts,
+        llm,
+        bundle.path,
+        bundle.llmModel ?? "",
+        vault,
+      );
     };
 
     const runUtterance = async (userText: string) => {
@@ -195,8 +235,50 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
       const event = parsed.data;
 
       switch (event.type) {
+        case "set_credentials": {
+          const rl = credentialsWriteRateLimit(clientIp);
+          if (!rl.ok) {
+            send(socket, {
+              type: "error",
+              code: "rate_limited",
+              message: `Too many credential updates. Retry in ${rl.retryAfterSec}s.`,
+              recoverable: true,
+            });
+            break;
+          }
+          if (voiceHeld && event.values?.sttProvider) {
+            send(socket, {
+              type: "error",
+              code: "provider_locked",
+              message: "Pause voice before changing speech-to-text.",
+              recoverable: true,
+            });
+            break;
+          }
+          applyVaultPatch(vault, {
+            clear: event.clear,
+            secrets: event.secrets,
+            values: event.values,
+          });
+          if (vault.values.sttProvider) {
+            overrides.stt = vault.values.sttProvider;
+          }
+          if (vault.values.ttsProvider) {
+            overrides.tts = vault.values.ttsProvider;
+          }
+          if (vault.values.llmProvider) {
+            overrides.llm = vault.values.llmProvider;
+          }
+          refreshBundle();
+          emitCredentials(socket, vault);
+          pushProviders();
+          break;
+        }
         case "set_providers": {
-          const catalog = listProviderCatalog();
+          const catalog = withProviderEnv(
+            mergeProviderEnv(baseProviderEnv(), vault),
+            () => listProviderCatalog({ offerByok: true }),
+          );
           const pick = (
             kind: "stt" | "tts" | "llm",
             id: string | undefined,
@@ -221,7 +303,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
               send(socket, {
                 type: "error",
                 code: "provider_unavailable",
-                message: `${opt.label} is not configured on the server`,
+                message: `${opt.label} is not available`,
                 recoverable: true,
               });
               return undefined;
@@ -261,14 +343,20 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           if (event.tts && !nextTts) break;
           if (event.llm && !nextLlm) break;
 
-          if (nextStt) overrides.stt = nextStt;
-          if (nextTts) overrides.tts = nextTts;
-          if (nextLlm) overrides.llm = nextLlm;
+          if (nextStt) {
+            overrides.stt = nextStt;
+            vault.values.sttProvider = nextStt;
+          }
+          if (nextTts) {
+            overrides.tts = nextTts;
+            vault.values.ttsProvider = nextTts;
+          }
+          if (nextLlm) {
+            overrides.llm = nextLlm;
+            vault.values.llmProvider = nextLlm;
+          }
 
-          bundle = resolveProviders(overrides);
-          llm = bundle.llmProvider;
-          stt = bundle.sttProvider;
-          tts = bundle.ttsProvider;
+          refreshBundle();
           pushProviders();
           break;
         }
@@ -322,7 +410,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "stt_stub",
                   message:
-                    "No STT configured. Set DEEPGRAM_API_KEY, ASSEMBLYAI_API_KEY, OPENAI_API_KEY, or WHISPER_URL.",
+                    "No STT configured. Open Settings and add your Deepgram, AssemblyAI, OpenAI, or Whisper credentials.",
                   recoverable: true,
                 });
               } else if (stt.name === "openai") {
@@ -355,7 +443,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
                   type: "error",
                   code: "tts_stub",
                   message:
-                    "No TTS configured. Set CARTESIA_API_KEY, ELEVENLABS_API_KEY, OPENAI_API_KEY, or PIPER_URL.",
+                    "No TTS configured. Open Settings and add your Cartesia, ElevenLabs, OpenAI, or Piper credentials.",
                   recoverable: true,
                 });
               } else if (tts.name === "openai") {
@@ -413,7 +501,11 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
           turnAbort?.abort();
           turnAbort = null;
           turnInFlight = false;
-          send(socket, { type: "state", state: "listening", detail: "barge_in" });
+          send(socket, {
+            type: "state",
+            state: "listening",
+            detail: "barge_in",
+          });
           break;
         }
         case "mute": {
@@ -426,6 +518,20 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
         }
         case "text_message": {
           if (event.repoId) activeRepoId = event.repoId.toLowerCase();
+          const creds = sessionCredentialsView(
+            vault,
+            mergeProviderEnv(baseProviderEnv(), vault),
+          );
+          if (!creds.ready.llm && llm.name === "stub-llm") {
+            send(socket, {
+              type: "error",
+              code: "llm_credentials",
+              message:
+                "Add your LLM API key in Settings before asking — CodeCall does not host model spend.",
+              recoverable: true,
+            });
+            break;
+          }
           await runUtterance(event.text);
           break;
         }
@@ -456,13 +562,16 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     socket.on("close", () => {
       turnAbort?.abort();
       releaseVoice();
+      wipeSessionVault(vault);
     });
     socket.on("error", () => {
       turnAbort?.abort();
       releaseVoice();
+      wipeSessionVault(vault);
     });
 
     send(socket, { type: "state", state: "idle", detail: "connected" });
+    emitCredentials(socket, vault);
     pushProviders();
   });
 }

@@ -41,3 +41,8 @@ export const settingsWriteRateLimit = createRateLimiter({
   windowMs: 60_000,
   max: 30,
 });
+
+export const credentialsWriteRateLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: 40,
+});

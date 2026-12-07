@@ -4,10 +4,10 @@ import { Button } from "../components/ui/button";
 import { staggerContainer, staggerItem } from "../lib/motion";
 
 const rows = [
+  ["Keys", "Bring your own LLM and voice keys. They bind to your live session only."],
   ["Index", "We pull a public GitHub tarball and cache it by commit SHA. No reckless full clones."],
   ["Ask", "Voice and text share the same tools, history, and cite rules."],
   ["Cite", "Answers only name files and lines that exist in the indexed tree."],
-  ["Budget", "Voice is slot-limited. When it runs out, the session degrades to text."],
 ] as const;
 
 export function HowPage() {
@@ -33,7 +33,8 @@ export function HowPage() {
           className="type-body mt-4 max-w-lg text-[17px] text-mute"
           variants={staggerItem}
         >
-          One path for voice and text. Grounded replies, short spoken answers, keys kept server-side.
+          Bring your own keys, then talk or text. Grounded replies stay short;
+          secrets live only on your live session.
         </motion.p>
 
         <motion.ol className="mt-12" variants={staggerContainer}>

@@ -1,28 +1,28 @@
 # CodeCall
 
-Talk or text with a public GitHub repo. Paste a URL, index the tarball, ask questions with grounded file cites. Default voice path: **Deepgram → fast LLM → Cartesia**; BYOK and local sidecars are pluggable.
+Talk or text with a public GitHub repo. Paste a URL, index the tarball, ask questions with grounded file cites. **Bring your own provider keys** — CodeCall does not host model spend. Default voice adapters: Deepgram → fast LLM → Cartesia when you supply those keys; mix-and-match BYOK and local sidecars are pluggable.
 
 ## Quick start (dev)
 
 ```bash
-cp .env.example .env   # add GROQ_API_KEY (and voice keys for hosted path)
+cp .env.example .env   # optional ADMIN_TOKEN / ops knobs; keys can stay in Settings
 pnpm install
 pnpm --filter @codecall/shared build
 pnpm dev               # API :8787, Vite :5173
 ```
 
-Open http://127.0.0.1:5173 → Settings to add provider keys (stored server-side).
+Open http://127.0.0.1:5173 → **Settings** to add your provider keys → Start a session. Keys stay in the tab draft and on the server only for the open WebSocket.
 
 ## Deploy on a VPS
 
-Requires **Docker + Git** on the server. Full step-by-step: [DEPLOY.md](./DEPLOY.md).
+Requires **Docker + Git**. Full BYOK platform runbook: [DEPLOY.md](./DEPLOY.md).
 
 ```bash
 git clone https://github.com/<your-org>/codecall.git && cd codecall
 cp .env.example .env
-# Edit .env — set ADMIN_TOKEN, GROQ_API_KEY, DEEPGRAM_API_KEY, CARTESIA_API_KEY
+# Edit .env — set ADMIN_TOKEN (+ optional CORS_ORIGIN). No provider keys required.
 docker compose up -d --build
-# Open http://<vps-ip>:8080
+# Open http://<vps-ip>:8080 → Settings → bring your own keys → Start
 ```
 
 **Minimum VPS:** 2 GB RAM · 1–2 vCPU · 20 GB SSD (Ubuntu 22.04).

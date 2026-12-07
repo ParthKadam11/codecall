@@ -1,6 +1,8 @@
-# Deploying CodeCall on a VPS
+# Deploying CodeCall on a VPS (BYOK platform)
 
-## Minimum VPS specs (hosted voice path)
+CodeCall is a **bring-your-own-keys** platform. Deploy the UI + API with **ops env only** — visitors open Settings, paste their LLM/voice keys, and talk to a public repo. Keys bind to each WebSocket session and are wiped on disconnect (not written into a shared `settings.json` vault).
+
+## Minimum VPS specs
 
 | Resource | Minimum | Recommended |
 |---|---|---|
@@ -9,27 +11,18 @@
 | Disk | 15 GB SSD | **20 GB SSD** |
 | OS | Ubuntu 22.04 / Debian 12 | Ubuntu 22.04 LTS |
 
-The server container is capped at **768 MB RAM / 1 CPU**; Caddy at **64 MB**. Total steady-state ~900 MB, leaving headroom for the OS, Docker daemon, and index spikes.
-
-Whisper / Piper / Ollama (local sidecars) need **4–8 GB RAM extra** — keep them off a 1–2 GB box.
+The server container is capped at **768 MB RAM / 1 CPU**; Caddy at **64 MB**. Whisper / Piper / Ollama sidecars need **4–8 GB RAM extra** — keep them off a 1–2 GB box.
 
 ---
 
 ## 1. Provision the VPS
 
-Install Docker + Git on a fresh Ubuntu 22.04:
-
 ```bash
-# Update & install dependencies
 sudo apt-get update && sudo apt-get upgrade -y
 sudo apt-get install -y git curl
-
-# Install Docker (official script)
 curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker $USER   # allow running docker without sudo
-newgrp docker                   # apply group without logout
-
-# Docker Compose v2 is bundled — verify
+sudo usermod -aG docker $USER
+newgrp docker
 docker compose version
 ```
 
@@ -44,39 +37,39 @@ cd codecall
 
 ---
 
-## 3. Configure environment
+## 3. Configure environment (ops only)
 
 ```bash
 cp .env.example .env
-nano .env   # or: vim .env
+nano .env
 ```
 
-**Required for production:**
+**Required for a BYOK platform deploy:**
 
-| Variable | Where to get it |
+| Variable | Purpose |
 |---|---|
-| `ADMIN_TOKEN` | Pick any strong random string — required to save Settings in the UI |
-| `GROQ_API_KEY` | console.groq.com |
-| `DEEPGRAM_API_KEY` | console.deepgram.com |
-| `CARTESIA_API_KEY` | play.cartesia.ai |
-| `GITHUB_TOKEN` | github.com/settings/tokens (optional; avoids tarball rate limits) |
+| `ADMIN_TOKEN` | Strong random string — gates optional operator `PUT /api/settings` (budgets / shared GitHub token). **Not** used for end-user BYOK. |
 
-**Useful optional overrides:**
+**Useful optional ops knobs:**
 
 ```bash
-CODECALL_HTTP_PORT=80          # expose on port 80 instead of 8080 (needs root or CAP_NET_BIND)
-CORS_ORIGIN=https://yourdomain.com   # lock down CORS in production
-VOICE_DAILY_BUDGET_USD=5       # hard daily cap on voice spend
-LLM_DAILY_BUDGET_USD=5         # hard daily cap on LLM spend
-REPO_CACHE_MAX_GB=4            # tarball/FTS disk LRU (default 4; raise on bigger disks)
+CORS_ORIGIN=https://yourdomain.com
+GITHUB_TOKEN=                 # optional; shared rate-limit headroom for tarball ingest
+VOICE_DAILY_BUDGET_USD=5
+LLM_DAILY_BUDGET_USD=5
+MAX_CONCURRENT_VOICE_SESSIONS=2
+REPO_CACHE_MAX_GB=4
+CODECALL_HTTP_PORT=8080
 ```
 
-A minimal `.env` for text-only (no voice):
+A minimal `.env`:
 
 ```bash
 ADMIN_TOKEN=change-me-to-something-strong
-GROQ_API_KEY=gsk_...
+CORS_ORIGIN=https://yourdomain.com
 ```
+
+Do **not** put Groq / Deepgram / Cartesia keys in `.env` unless you intentionally want an operator-paid hosted path for everyone. Visitors bring their own keys in the UI.
 
 ---
 
@@ -86,44 +79,27 @@ GROQ_API_KEY=gsk_...
 docker compose up -d --build
 ```
 
-This builds two images:
-- **server** — pruned Node.js API (FastAPI + WS, ~16 MB deps)
-- **web** — Caddy serving the static SPA
-
-First build takes 2–4 minutes (downloads deps and compiles TypeScript). Subsequent builds are cached.
+First build takes 2–4 minutes.
 
 ---
 
-## 5. Verify it's running
+## 5. Verify
 
 ```bash
-# Check containers
 docker compose ps
-
-# Health check
 curl -sS http://127.0.0.1:8080/health | python3 -m json.tool
-# expect: "ok": true, "ready": true
-
-# Tail logs
 docker compose logs -f server
 ```
 
-Open `http://<your-vps-ip>:8080` in a browser.
+Open `http://<your-vps-ip>:8080` → **Settings** → paste an LLM key → Start a session → index a public repo → ask in text.
 
 ---
 
-## 6. Expose on port 80 / put behind a domain (optional)
+## 6. Domain + TLS (optional)
 
-**Option A — simple port 80 via Compose:**
+**Option A — port 80 via Compose:** set `CODECALL_HTTP_PORT=80` in `.env`, then `docker compose up -d --build`.
 
-```bash
-# .env
-CODECALL_HTTP_PORT=80
-```
-
-Then `docker compose up -d --build`.
-
-**Option B — Nginx/Caddy on the host as a reverse proxy (recommended for a real domain + TLS):**
+**Option B — host Nginx + Certbot (recommended):**
 
 ```nginx
 # /etc/nginx/sites-available/codecall
@@ -144,67 +120,54 @@ server {
 }
 ```
 
-Then use Certbot for TLS:
-
 ```bash
 sudo apt-get install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d yourdomain.com
 ```
 
-Set `CORS_ORIGIN=https://yourdomain.com` in `.env` and `docker compose restart server`.
+Set `CORS_ORIGIN=https://yourdomain.com` and `docker compose restart server`.
 
 ---
 
-## 7. Settings in the UI
+## 7. What users do
 
-1. Open the app → click the **Settings** gear.
-2. Because `NODE_ENV=production` and `ADMIN_TOKEN` is set, you'll see an **Admin unlock** field.
-3. Enter the same value as `ADMIN_TOKEN` in your `.env`.
-4. Update LLM/voice provider keys through the UI — they're saved to the data volume (`/data/settings.json`) and never sent to the client.
+1. Open the app → **Settings**.
+2. Pick LLM (+ STT/TTS for voice) and paste **their** API keys.
+3. Save — keys stay in the browser tab draft, then push to the server only for the open WebSocket session.
+4. Start a session, link a public GitHub repo, ask in text or voice.
+
+Browser lite (Web Speech) remains a no-key demo path and is not held to the hosted SLA.
 
 ---
 
 ## 8. Ops day-to-day
 
 ```bash
-# Pull latest code and redeploy
 git pull
 docker compose up -d --build
 
-# Stop everything
 docker compose down
-
-# View live logs
 docker compose logs -f
-
-# Restart just the server (e.g. after editing .env)
 docker compose restart server
-
-# Check disk usage of the data volume
-docker system df -v | grep codecall-data
 ```
 
-Data survives `docker compose down` — it lives in the named volume `codecall-data` → `/data` (tarballs, FTS, symbols, settings vault).
-
-To reset the index cache (not settings):
+Data volume `codecall-data` → `/data` holds tarball/FTS cache (and optional operator settings overlay). **Visitor BYOK secrets are not stored there.**
 
 ```bash
-# Remove only cached repos, keep settings.json
 docker compose exec server sh -c "rm -rf /data/repos"
 docker compose restart server
 ```
-
-Log files are auto-rotated (server: 10 MB × 3; Caddy: 5 MB × 2).
 
 ---
 
 ## 9. Smoke checklist
 
-- [ ] `curl http://127.0.0.1:8080/health` returns `{"ok":true,...}`
-- [ ] Paste a public GitHub URL in the UI → index completes
-- [ ] Text chat returns a grounded answer with file citations
-- [ ] (Voice) Start a session → voice works end-to-end if keys are set
-- [ ] Settings save with Admin unlock; a wrong token returns 401
+- [ ] Deploy with only `ADMIN_TOKEN` (+ optional `CORS_ORIGIN`) — no provider keys in `.env`
+- [ ] `/health` returns `ok: true`
+- [ ] Settings save without Admin unlock; keys apply after session connect
+- [ ] Two browsers can use different LLM keys without cross-talk
+- [ ] Disconnect clears that session’s keys (reconnect without re-saving → stub / prompt again if tab secrets were cleared)
+- [ ] Text chat cites real files; voice works when the user adds voice keys
 - [ ] `docker compose ps` shows both services **healthy**
 
 ---
@@ -213,9 +176,14 @@ Log files are auto-rotated (server: 10 MB × 3; Caddy: 5 MB × 2).
 
 | Symptom | Fix |
 |---|---|
-| `docker compose ps` shows `unhealthy` | `docker compose logs server` — usually a missing API key or port conflict |
-| Settings save returns 401 | Enter the correct `ADMIN_TOKEN` in Admin unlock (must match `.env`) |
-| Voice turns fail silently | Check `DEEPGRAM_API_KEY` / `CARTESIA_API_KEY` are set and valid |
-| Index errors on large repos | Lower `REPO_CACHE_MAX_GB` or free disk space |
-| Out of memory / OOM kill | Upgrade VPS RAM or reduce `MAX_CONCURRENT_VOICE_SESSIONS=1` |
-| Port 8080 blocked by firewall | `sudo ufw allow 8080/tcp` (or whichever port you chose) |
+| “Add your LLM API key in Settings” | User has not saved keys yet, or reconnected after a full reload (secrets are tab-memory) |
+| Voice fails, text works | User needs STT + TTS keys (or Browser lite) |
+| Settings used to need Admin unlock | End-user BYOK no longer uses `ADMIN_TOKEN`; that token is for operator `PUT /api/settings` only |
+| OOM / unhealthy | Raise VPS RAM or lower `MAX_CONCURRENT_VOICE_SESSIONS` |
+| Port blocked | `sudo ufw allow 8080/tcp` |
+
+---
+
+## Optional: operator-hosted keys
+
+If **you** want to pay for everyone’s usage, set `GROQ_API_KEY` / `DEEPGRAM_API_KEY` / `CARTESIA_API_KEY` (or other vendors) in `.env` or via authenticated operator settings. Session BYOK still overlays per visitor when they supply their own keys.

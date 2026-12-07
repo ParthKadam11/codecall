@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SecretFieldViewSchema } from "./settings.js";
 
 /** Call / agent visible state for the UI chip */
 export const CallStateSchema = z.enum([
@@ -132,8 +133,53 @@ export const ServerEventSchema = z.discriminatedUnion("type", [
     message: z.string(),
     recoverable: z.boolean().default(true),
   }),
+  z.object({
+    type: z.literal("credentials"),
+    secrets: z.object({
+      githubToken: SecretFieldViewSchema,
+      groqApiKey: SecretFieldViewSchema,
+      openaiApiKey: SecretFieldViewSchema,
+      anthropicApiKey: SecretFieldViewSchema,
+      geminiApiKey: SecretFieldViewSchema,
+      llmApiKey: SecretFieldViewSchema,
+      deepgramApiKey: SecretFieldViewSchema,
+      cartesiaApiKey: SecretFieldViewSchema,
+      sarvamApiKey: SecretFieldViewSchema,
+      assemblyAiApiKey: SecretFieldViewSchema,
+      elevenLabsApiKey: SecretFieldViewSchema,
+    }),
+    values: z.object({
+      llmProvider: z.string(),
+      llmModel: z.string(),
+      llmBaseUrl: z.string(),
+      sttProvider: z.string(),
+      ttsProvider: z.string(),
+      cartesiaVoiceId: z.string(),
+      cartesiaModel: z.string(),
+      openaiBaseUrl: z.string(),
+      openaiTtsModel: z.string(),
+      openaiTtsVoice: z.string(),
+      sarvamBaseUrl: z.string(),
+      sarvamLlmModel: z.string(),
+      sarvamSttModel: z.string(),
+      sarvamTtsModel: z.string(),
+      sarvamTtsSpeaker: z.string(),
+      sarvamLanguageCode: z.string(),
+      elevenLabsVoiceId: z.string(),
+      elevenLabsModelId: z.string(),
+      whisperUrl: z.string(),
+      piperUrl: z.string(),
+    }),
+    ready: z.object({
+      llm: z.boolean(),
+      voice: z.boolean(),
+    }),
+    sessionScoped: z.boolean(),
+  }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEventSchema>;
+
+const optionalCredString = z.string().max(8_192).optional();
 
 /** Client → server events */
 export const ClientEventSchema = z.discriminatedUnion("type", [
@@ -168,6 +214,50 @@ export const ClientEventSchema = z.discriminatedUnion("type", [
     stt: z.string().min(1).optional(),
     tts: z.string().min(1).optional(),
     llm: z.string().min(1).optional(),
+  }),
+  z.object({
+    type: z.literal("set_credentials"),
+    /** Wipe the session vault before applying this patch. */
+    clear: z.boolean().optional(),
+    secrets: z
+      .object({
+        githubToken: optionalCredString,
+        groqApiKey: optionalCredString,
+        openaiApiKey: optionalCredString,
+        anthropicApiKey: optionalCredString,
+        geminiApiKey: optionalCredString,
+        llmApiKey: optionalCredString,
+        deepgramApiKey: optionalCredString,
+        cartesiaApiKey: optionalCredString,
+        sarvamApiKey: optionalCredString,
+        assemblyAiApiKey: optionalCredString,
+        elevenLabsApiKey: optionalCredString,
+      })
+      .optional(),
+    values: z
+      .object({
+        llmProvider: optionalCredString,
+        llmModel: optionalCredString,
+        llmBaseUrl: optionalCredString,
+        sttProvider: optionalCredString,
+        ttsProvider: optionalCredString,
+        cartesiaVoiceId: optionalCredString,
+        cartesiaModel: optionalCredString,
+        openaiBaseUrl: optionalCredString,
+        openaiTtsModel: optionalCredString,
+        openaiTtsVoice: optionalCredString,
+        sarvamBaseUrl: optionalCredString,
+        sarvamLlmModel: optionalCredString,
+        sarvamSttModel: optionalCredString,
+        sarvamTtsModel: optionalCredString,
+        sarvamTtsSpeaker: optionalCredString,
+        sarvamLanguageCode: optionalCredString,
+        elevenLabsVoiceId: optionalCredString,
+        elevenLabsModelId: optionalCredString,
+        whisperUrl: optionalCredString,
+        piperUrl: optionalCredString,
+      })
+      .optional(),
   }),
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;

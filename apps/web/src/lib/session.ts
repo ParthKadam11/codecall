@@ -85,11 +85,17 @@ export function applyServerEvent(
     onTool?: (name: string, phase: "start" | "end", ok?: boolean) => void;
     onCite?: (path: string, startLine: number, endLine: number) => void;
     onProviders?: (event: Extract<ServerEvent, { type: "providers" }>) => void;
+    onCredentials?: (
+      event: Extract<ServerEvent, { type: "credentials" }>,
+    ) => void;
   },
 ): void {
   switch (event.type) {
     case "providers":
       ctx.onProviders?.(event);
+      break;
+    case "credentials":
+      ctx.onCredentials?.(event);
       break;
     case "state":
       ctx.setState(event.state, event.detail);

@@ -31,7 +31,8 @@ export function HomePage() {
           className="type-body mt-5 max-w-md text-[18px] text-mute sm:text-[19px]"
           variants={staggerItem}
         >
-          Ask a public GitHub repo out loud. Short answers, real file cites.
+          Ask a public GitHub repo out loud. Bring your own provider keys — we
+          don’t host model spend. Short answers, real file cites.
         </motion.p>
         <motion.div
           className="mt-10 flex flex-wrap items-center gap-3"

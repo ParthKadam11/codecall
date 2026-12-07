@@ -58,6 +58,11 @@ import {
   type TranscriptLine,
   type TurnMeta,
 } from "../lib/session";
+import {
+  hasLlmCredentialsReady,
+  subscribeSessionCredentials,
+  toSetCredentialsEvent,
+} from "../lib/sessionCredentials";
 import { resetTabBrand, setTabBrand } from "../lib/tabBrand";
 
 const PROVIDER_STORAGE_KEY = "codecall-providers";
@@ -207,10 +212,12 @@ export function SessionPage() {
   const [providerSel, setProviderSel] = useState<ProviderSel | null>(null);
   const [providerOpts, setProviderOpts] = useState<ProviderOption[]>([]);
   const [browserLite, setBrowserLite] = useState(false);
+  const [keysReady, setKeysReady] = useState(hasLlmCredentialsReady);
   const [chats, setChats] = useState<StoredChat[]>([]);
   const [activeChatId, setActiveChatIdState] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const providersAppliedRef = useRef(false);
+  const credentialsPushedRef = useRef(false);
   const browserLiteRef = useRef(false);
   const chatHydratedRef = useRef(false);
 
@@ -385,12 +392,31 @@ export function SessionPage() {
     pendingUserRef.current = null;
   };
 
+  const pushSessionCredentials = (client?: SessionClient | null) => {
+    const target = client ?? sessionRef.current;
+    if (!target) return;
+    const payload = toSetCredentialsEvent();
+    if (!payload.secrets && !payload.values && !payload.clear) return;
+    try {
+      target.send(payload);
+      credentialsPushedRef.current = true;
+    } catch {
+      /* socket not open yet */
+    }
+  };
+
   const connectSession = () => {
     sessionRef.current?.close();
+    credentialsPushedRef.current = false;
     const player = playerRef.current ?? new PcmPlayer();
     playerRef.current = player;
     const client = new SessionClient({
-      onStatus: setWsStatus,
+      onStatus: (status) => {
+        setWsStatus(status);
+        if (status === "open") {
+          pushSessionCredentials(client);
+        }
+      },
       onEvent: (event) => {
         if (event.type === "error") {
           const code = event.code;
@@ -402,7 +428,8 @@ export function SessionPage() {
             code === "stt_fallback" ||
             code === "tts_fallback" ||
             code === "voice_unavailable" ||
-            code === "llm_budget"
+            code === "llm_budget" ||
+            code === "llm_credentials"
           ) {
             setDegradeHint(event.message);
           }
@@ -450,6 +477,9 @@ export function SessionPage() {
               ...turnCitesRef.current,
               `${path}:${startLine}-${endLine}`,
             ];
+          },
+          onCredentials(ev) {
+            setKeysReady(ev.ready.llm);
           },
           onProviders(ev) {
             setProviderOpts(ev.available);
@@ -538,6 +568,13 @@ export function SessionPage() {
       sessionRef.current?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    return subscribeSessionCredentials(() => {
+      setKeysReady(hasLlmCredentialsReady());
+      pushSessionCredentials();
+    });
   }, []);
 
   useEffect(() => {
@@ -1072,9 +1109,15 @@ export function SessionPage() {
                 Providers
               </h2>
               <p className="mt-0.5 text-[11px] font-medium text-mute">
-                Choose listen, speak, and model for this session
+                Choose listen, speak, and model — keys come from Settings
               </p>
             </div>
+            {!keysReady ? (
+              <p className="rounded-[14px] border border-rule/50 bg-fog/80 px-3 py-2 text-[12px] font-medium leading-snug text-mute">
+                Bring your own LLM key in Settings before you ask. CodeCall does
+                not host model spend.
+              </p>
+            ) : null}
             <ProviderPicker
               available={providerOpts}
               selection={providerSel}
@@ -1175,8 +1218,9 @@ export function SessionPage() {
                       Ask the repo
                     </p>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-mute">
-                      Start voice or type a question. Answers stay short and
-                      cite real files.
+                      {keysReady
+                        ? "Start voice or type a question. Answers stay short and cite real files."
+                        : "Open Settings, paste your provider keys, then ask. Short answers with real file cites."}
                     </p>
                   </div>
                   <div className="w-full max-w-xl">{composer}</div>

@@ -27,21 +27,8 @@ pnpm --filter @codecall/shared build
 pnpm dev               # API :8787, Vite :5173
 ```
 
-Open http://127.0.0.1:5173 → **Settings** → paste provider keys → **Open session**.
+Open https://codecall.parthkadam.tech/ → **Settings** → paste provider keys → **Open session**.
 
-## Deploy on a VPS
-
-Requires **Docker + Git**. Full BYOK runbook: [DEPLOY.md](./DEPLOY.md).
-
-```bash
-git clone https://github.com/ParthKadam11/codecall.git && cd codecall
-cp .env.example .env
-# Set ADMIN_TOKEN (+ optional CORS_ORIGIN). No provider keys required for BYOK.
-docker compose up -d --build
-# Open https://codecall.parthkadam.tech → Settings → your keys → Start
-```
-
-**Minimum VPS:** 2 GB RAM · 1–2 vCPU · 20 GB SSD (Ubuntu 22.04).
 
 ## How it is hosted
 

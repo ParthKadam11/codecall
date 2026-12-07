@@ -1,0 +1,60 @@
+{
+  "measuredAt": "2026-12-07T17:30:12.259Z",
+  "base": "https://codecall.parthkadam.tech",
+  "repoId": "sindresorhus/is",
+  "harness": "scripts/measure-hosted-latency.mjs",
+  "methodology": {
+    "clock": "Server timing.tTtsFirstMs — utterance start (same point as Deepgram onFinal / text_message receive) → first Cartesia audio chunk emitted on the session WS.",
+    "setup": [
+      "POST /api/repos for sindresorhus/is (cache hit OK)",
+      "One /ws/session connection",
+      "start_call mode=voice (holds hosted STT/TTS slot; Deepgram+Cartesia+Groq via Auto)",
+      "Eight short text_message prompts while voice is held (same post-endpoint LLM→TTS path as a spoken turn after STT final)",
+      "400ms gap between turns"
+    ],
+    "notMeasured": [
+      "Time while the user is still speaking",
+      "Deepgram endpointing silence (~endpointing=900ms config) before onFinal",
+      "Mic capture / browser audio path",
+      "Tool-heavy turns (prompts asked for no tools; tools were still offered because a repo was linked)",
+      "Cold start of the server process (session was warm after start_call)"
+    ],
+    "sampleSize": "n=8 — directional product probe, not a load test",
+    "reproduce": "CODECALL_MEASURE_BASE=https://codecall.parthkadam.tech CODECALL_MEASURE_ROUNDS=8 node scripts/measure-hosted-latency.mjs"
+  },
+  "providers": {
+    "path": "hosted",
+    "stt": "auto",
+    "tts": "auto",
+    "llm": "auto",
+    "llmModel": "openai/gpt-oss-20b"
+  },
+  "roundsAttempted": 8,
+  "roundsOk": 8,
+  "targetP50Ms": 800,
+  "withRepoVoice": {
+    "tTtsFirstMs": {
+      "n": 8,
+      "min": 425,
+      "p50": 563,
+      "p90": 694,
+      "max": 694,
+      "mean": 568,
+      "samplesMs": [425, 433, 474, 563, 588, 680, 688, 694]
+    },
+    "clientFirstAudioMs": {
+      "n": 8,
+      "min": 619,
+      "p50": 719,
+      "p90": 888,
+      "max": 888,
+      "mean": 759,
+      "samplesMs": [619, 654, 698, 719, 777, 853, 867, 888]
+    },
+    "meetsTargetP50": true
+  },
+  "honestCopy": {
+    "headline": "Hosted first-audio p50 ≈ 563 ms / p90 ≈ 694 ms (8 turns, production).",
+    "say": "On the hosted Deepgram → Groq → Cartesia path, first reply audio is typically around 0.6s."
+  }
+}

@@ -59,8 +59,8 @@ export function HomePage() {
         <motion.div className="home-copy" variants={heroLead}>
           <h1 className="home-title">Talk to any public GitHub repo</h1>
           <p className="home-lead">
-            Short spoken answers with real file cites. Hosted voice first audio
-            typically ~0.6s. Bring your own keys; they stay on your server.
+            Short spoken answers with real file cites. Bring your own keys. They
+            stay on your server.
           </p>
         </motion.div>
 

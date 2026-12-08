@@ -127,10 +127,6 @@
     max-width: none;
     padding-top: 0;
   }
-
-  .home-lead {
-    margin-inline: 0;
-  }
 }
 
 .home-title {
@@ -145,13 +141,15 @@
 }
 
 .home-lead {
-  margin: 0.65rem auto 0;
-  max-width: 28rem;
+  margin: 0.65rem 0 0;
+  max-width: none;
+  width: 100%;
   font-size: 15px;
   font-weight: 500;
   letter-spacing: -0.011em;
   line-height: 1.5;
   color: var(--mute);
+  text-wrap: pretty;
 }
 
 @media (min-width: 640px) {
